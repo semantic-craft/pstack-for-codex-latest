@@ -7,30 +7,6 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const checker = path.join(root, "skills/poteto-mode/scripts/check-plan.mjs");
-
-test("plan checker accepts inherited or concrete Codex roles and rejects missing roles and stale cadence", async (context) => {
-  const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "pstack-plan-refresh-"));
-  context.after(() => fs.rm(temporary, { recursive: true, force: true }));
-  const playbook = await fs.readFile(path.join(root, "skills/poteto-mode/playbooks/multi-phase-plan.md"), "utf8");
-  const plan = playbook.split("````markdown\n")[1].split("\n````")[0].replace(/<[^>]+>/g, "fixture");
-  const fixture = path.join(temporary, "plan.md");
-  async function run(content) {
-    await fs.writeFile(fixture, content);
-    return spawnSync(process.execPath, [checker, fixture], { encoding: "utf8" });
-  }
-  const inherited = await run(plan);
-  assert.equal(inherited.status, 0, inherited.stderr);
-  assert.match(inherited.stdout, /1 PR sections, 0 problems/);
-  const concrete = await run(plan.replaceAll("the configured fast profile", "`gpt-6.1-sol`"));
-  assert.equal(concrete.status, 0, concrete.stderr);
-  const missing = await run(plan.replaceAll("the configured fast profile", "`<swarm workers model>`"));
-  assert.equal(missing.status, 1);
-  assert.match(missing.stderr, /model filled in/);
-  const stale = await run(plan.replaceAll("hourly audit", "30-minute audit"));
-  assert.equal(stale.status, 1);
-  assert.match(stale.stderr, /hourly audit/);
-});
 
 test("decision log initializes an empty file and preserves prior rows on append", async (context) => {
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "pstack-log-refresh-"));

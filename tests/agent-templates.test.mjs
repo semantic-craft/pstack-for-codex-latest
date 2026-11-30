@@ -144,6 +144,12 @@ test("project-scoped templates render supported Codex agent TOML", async (t) => 
     assert.match(content, /^developer_instructions = """/m);
     assert.doesNotMatch(content, /\{\{PROMPT\}\}/);
   }
+  const potetoProfile = await fs.readFile(
+    path.join(projectRoot, ".codex/agents/pstack-poteto-agent.toml"),
+    "utf8",
+  );
+  assert.match(potetoProfile, /Spawn fresh by default/);
+  assert.doesNotMatch(potetoProfile, /Use one per parent task/);
   const commentProfile = await fs.readFile(
     path.join(projectRoot, ".codex/agents/pstack-comment-sicko.toml"),
     "utf8",

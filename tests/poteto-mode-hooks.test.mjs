@@ -17,7 +17,6 @@ import {
   removeStateAndReceipt,
   statePaths,
 } from "../hooks/scripts/poteto-mode-state.mjs";
-import { handleSubagentHook } from "../hooks/scripts/poteto-subagent-context.mjs";
 import { hookStatus } from "../scripts/poteto-hook-status.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -30,11 +29,10 @@ async function fixture(t) {
   return { pluginData, load };
 }
 
-test("hook manifest uses current Codex events and exact Poteto matcher", async () => {
+test("hook manifest uses session-scoped Codex lifecycle events without duplicate subagent injection", async () => {
   const manifest = JSON.parse(await fs.readFile(path.join(root, "hooks/hooks.json"), "utf8"));
-  assert.deepEqual(Object.keys(manifest.hooks).sort(), ["SessionEnd", "SessionStart", "SubagentStart", "UserPromptSubmit"]);
+  assert.deepEqual(Object.keys(manifest.hooks).sort(), ["SessionEnd", "SessionStart", "UserPromptSubmit"]);
   assert.equal(manifest.hooks.SessionStart[0].matcher, "resume|compact");
-  assert.equal(manifest.hooks.SubagentStart[0].matcher, "^pstack-poteto-agent$");
   assert.match(manifest.hooks.UserPromptSubmit[0].hooks[0].command, /\$PLUGIN_ROOT/);
   assert.equal("matcher" in manifest.hooks.UserPromptSubmit[0], false);
 });
@@ -143,16 +141,11 @@ test("concurrent activation writes remain atomic and task-local", async (t) => {
   assert.equal(files.some((name) => name.endsWith(".tmp")), false);
 });
 
-test("explicit opt-out removes this session and its delegate context", async (t) => {
+test("explicit opt-out removes this session's state", async (t) => {
   const { pluginData, load } = await fixture(t);
   await handleHook(await load("activate.json"), { pluginData, now: 1_000 });
   await handleHook(await load("disable.json"), { pluginData, now: 2_000 });
   assert.equal(await handleHook(await load("later-turn.json"), { pluginData, now: 3_000 }), null);
-  assert.equal(await handleSubagentHook(await load("poteto-subagent.json"), {
-    pluginData,
-    pluginRoot: root,
-    now: 3_000,
-  }), null);
 });
 
 test("opt-out removes authority state before its ancillary receipt and propagates failure", async () => {
@@ -166,16 +159,6 @@ test("opt-out removes authority state before its ancillary receipt and propagate
     failure,
   );
   assert.deepEqual(removed, ["authority.json", "receipt.json"]);
-});
-
-test("only the exact Poteto delegate receives portable context", async (t) => {
-  const { pluginData, load } = await fixture(t);
-  await handleHook(await load("activate.json"), { pluginData, now: 1_000 });
-  const generic = await handleSubagentHook(await load("generic-subagent.json"), { pluginData, pluginRoot: root, now: 2_000 });
-  assert.equal(generic, null);
-  const poteto = await handleSubagentHook(await load("poteto-subagent.json"), { pluginData, pluginRoot: root, now: 2_000 });
-  assert.match(poteto.hookSpecificOutput.additionalContext, /Poteto agent prompt/);
-  assert.match(poteto.hookSpecificOutput.additionalContext, /Do not infer write/);
 });
 
 test("session end is advisory and keeps resumable state", async (t) => {

@@ -1415,8 +1415,8 @@
       ],
       "refreshDisposition": {
         "upstreamSha256": "0b7aa62edc524bf9d3f735b17f10ab7fea22797b80b7edc4a91620a570332d13",
-        "disposition": "retained-codex-contract",
-        "rationale": "Keep the check-plan entry point and TypeScript verification for the retained Codex scripts."
+        "disposition": "adapted-codex-workflow",
+        "rationale": "Run watch-pr Bun tests and strict TypeScript verification under the Codex package identity."
       }
     },
     {
@@ -14370,8 +14370,8 @@
       "kind": "deleted-or-renamed",
       "oldSha256": "dfd7e53e7ef844ae11394672b2f8e22ced47b977ff6e947fef837953cc95bb86",
       "newSha256": null,
-      "disposition": "retained-codex-contract",
-      "rationale": "Keep Aqua's explicit, user-authorized Codex program workflow and its goal and heartbeat boundaries."
+      "disposition": "retired-upstream-resource",
+      "rationale": "Remove the retired orchestrate playbook to match upstream 0.15.49."
     },
     {
       "path": "skills/poteto-mode/playbooks/perf-issue.md",
@@ -14434,24 +14434,24 @@
       "kind": "deleted-or-renamed",
       "oldSha256": "e3d4e9ca638c6fb4a2b52c434c17c7af30da4fdd44605ccfe9906f82fe37b555",
       "newSha256": null,
-      "disposition": "retained-codex-contract",
-      "rationale": "Keep the Codex plan checker used by the multi-phase and orchestrate playbooks."
+      "disposition": "retired-upstream-resource",
+      "rationale": "Remove the retired plan checker to match upstream 0.15.49 and the simplified multi-phase-plan playbook."
     },
     {
       "path": "skills/poteto-mode/scripts/check-plan.test.ts",
       "kind": "deleted-or-renamed",
       "oldSha256": "848d321f2b76299d1b2d7bb46c929dbaebef08ca4ba8669dbe09d1d5c86f96e2",
       "newSha256": null,
-      "disposition": "retained-codex-contract",
-      "rationale": "Keep regression coverage for the retained Codex plan checker."
+      "disposition": "retired-upstream-resource",
+      "rationale": "Remove the retired plan checker test alongside check-plan.mjs."
     },
     {
       "path": "skills/poteto-mode/scripts/package.json",
       "kind": "changed",
       "oldSha256": "c9db6bb9362c6e319e395b358b113ebc72ab06b6c5e3a095093f6ebfdafe1c57",
       "newSha256": "0b7aa62edc524bf9d3f735b17f10ab7fea22797b80b7edc4a91620a570332d13",
-      "disposition": "retained-codex-contract",
-      "rationale": "Keep the check-plan entry point and TypeScript verification for the retained Codex scripts."
+      "disposition": "adapted-codex-workflow",
+      "rationale": "Run watch-pr Bun tests and strict TypeScript verification under the Codex package identity."
     },
     {
       "path": "skills/poteto-mode/SKILL.md",

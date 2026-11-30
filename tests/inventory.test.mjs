@@ -69,7 +69,7 @@ test("behavioral coverage maps every upstream skill and the bundled playbooks", 
     .filter(Boolean)
     .sort();
   assert.deepEqual(coverage.upstream_skills.map((entry) => entry.id.slice(6)).sort(), upstreamSkills);
-  assert.deepEqual(coverage.playbooks.map((entry) => entry.id.slice(9)).sort(), [...playbooks, "orchestrate"].sort());
+  assert.deepEqual(coverage.playbooks.map((entry) => entry.id.slice(9)).sort(), playbooks);
   for (const entry of [...coverage.upstream_skills, ...coverage.playbooks]) {
     assert.equal(entry.verdict, "passed-offline-contract");
     assert.match(entry.disposition, /explicit-only/);

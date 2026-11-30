@@ -1,6 +1,6 @@
 # pstack for Codex
 
-`pstack-for-codex` is a Codex-native derivative of [pstack](https://github.com/cursor/plugins/tree/main/pstack). It packages deliberate engineering workflows as 60 explicit-only skills and 23 Poteto Mode playbooks.
+`pstack-for-codex` is a Codex-native derivative of [pstack](https://github.com/cursor/plugins/tree/main/pstack). It packages deliberate engineering workflows as 60 explicit-only skills and 22 Poteto Mode playbooks.
 
 Use `$poteto-mode` for a substantial engineering task. It selects a playbook, records the work as verifiable steps, and invokes narrower skills when the steps need them. The parent task keeps authority for integration, external writes, commits, pushes, and the final result.
 
@@ -101,7 +101,7 @@ node scripts/validate-plugin.mjs --json
 node --test tests/*.test.mjs
 cd skills/poteto-mode/scripts
 bun install --frozen-lockfile
-bun test --timeout 30000 check-plan.test.ts watch-pr
+bun test --timeout 30000 watch-pr
 bun run typecheck
 ```
 

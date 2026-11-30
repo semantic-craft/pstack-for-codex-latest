@@ -46,7 +46,7 @@ If the run cannot reach the finish condition after repeated evidence-based attem
 
 For a queue rather than one task, the [Autopilot-full](../../skills/poteto-mode/playbooks/autopilot-full.md) playbook gives each independent pull request one owner, and no owner merges on its own verdict. A swarm of fresh verifiers checks each code-ready head. A later rebase or minor fix gets one fresh verifier, and only new behavior or a large new diff calls the full swarm again. The clean verdict must match the merge-ready patch. Authorized hourly heartbeats append the queue log each tick and message only when state changes.
 
-[Autopilot-stack](../../skills/poteto-mode/playbooks/autopilot-stack.md) is Autopilot-full without the merge. It leaves verified pull requests, each with its verdict, for you to review and land, and it stacks a pull request only on one it builds on. [Orchestrate](../../skills/poteto-mode/playbooks/orchestrate.md) is for a multi-day program under one standing coordinator task. The coordinator decides which agent does each piece of work, checks what each one produces, and never writes code itself. If one agent could finish the work in a session, the playbook routes you back to the overnight contract above.
+[Autopilot-stack](../../skills/poteto-mode/playbooks/autopilot-stack.md) is Autopilot-full without the merge. It leaves verified pull requests, each with its verdict, for you to review and land, and it stacks a pull request only on one it builds on.
 
 Each of these playbooks needs explicit authority for every push, pull request, and merge it performs. An overnight request alone does not grant it.
 

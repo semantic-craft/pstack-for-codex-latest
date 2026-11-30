@@ -57,7 +57,7 @@ No candidate upstream snapshot was supplied, or it matches the lock.
 | `skills/poteto-mode/playbooks/hillclimb.md` | changed | codex-worker-dispatch | Keep the Codex pilot and dispatch constraints; apply the shared worker kickoff for startup and any portable playbook changes. |
 | `skills/poteto-mode/playbooks/multi-phase-plan.md` | changed | retained-codex-contract | Keep the checked Codex program-plan variant that still serves downstream orchestration. |
 | `skills/poteto-mode/playbooks/opening-a-pr.md` | changed | retained-codex-contract | Keep the equivalent ready-PR and 40-line description contracts through Codex-supported GitHub routes. |
-| `skills/poteto-mode/playbooks/orchestrate.md` | deleted-or-renamed | retained-codex-contract | Keep Aqua's explicit, user-authorized Codex program workflow and its goal and heartbeat boundaries. |
+| `skills/poteto-mode/playbooks/orchestrate.md` | deleted-or-renamed | retired-upstream-resource | Remove the retired orchestrate playbook to match upstream 0.15.49. |
 | `skills/poteto-mode/playbooks/perf-issue.md` | changed | codex-worker-dispatch | Keep the Codex pilot and dispatch constraints; apply the shared worker kickoff for startup and any portable playbook changes. |
 | `skills/poteto-mode/playbooks/refactoring.md` | changed | codex-worker-dispatch | Keep the Codex pilot and dispatch constraints; apply the shared worker kickoff for startup and any portable playbook changes. |
 | `skills/poteto-mode/playbooks/runtime-forensics.md` | changed | codex-worker-dispatch | Keep the Codex pilot and dispatch constraints; apply the shared worker kickoff for startup and any portable playbook changes. |
@@ -65,9 +65,9 @@ No candidate upstream snapshot was supplied, or it matches the lock.
 | `skills/poteto-mode/playbooks/shipping.md` | changed | codex-worker-dispatch | Keep the Codex pilot and dispatch constraints; apply the shared worker kickoff for startup and any portable playbook changes. |
 | `skills/poteto-mode/playbooks/trace-forensics.md` | changed | codex-worker-dispatch | Keep the Codex pilot and dispatch constraints; apply the shared worker kickoff for startup and any portable playbook changes. |
 | `skills/poteto-mode/playbooks/worktree-cleanup.md` | changed | codex-worker-dispatch | Keep the Codex pilot and dispatch constraints; apply the shared worker kickoff for startup and any portable playbook changes. |
-| `skills/poteto-mode/scripts/check-plan.mjs` | deleted-or-renamed | retained-codex-contract | Keep the Codex plan checker used by the multi-phase and orchestrate playbooks. |
-| `skills/poteto-mode/scripts/check-plan.test.ts` | deleted-or-renamed | retained-codex-contract | Keep regression coverage for the retained Codex plan checker. |
-| `skills/poteto-mode/scripts/package.json` | changed | retained-codex-contract | Keep the check-plan entry point and TypeScript verification for the retained Codex scripts. |
+| `skills/poteto-mode/scripts/check-plan.mjs` | deleted-or-renamed | retired-upstream-resource | Remove the retired plan checker to match upstream 0.15.49 and the simplified multi-phase-plan playbook. |
+| `skills/poteto-mode/scripts/check-plan.test.ts` | deleted-or-renamed | retired-upstream-resource | Remove the retired plan checker test alongside check-plan.mjs. |
+| `skills/poteto-mode/scripts/package.json` | changed | adapted-codex-workflow | Run watch-pr Bun tests and strict TypeScript verification under the Codex package identity. |
 | `skills/poteto-mode/SKILL.md` | changed | adapted-codex-workflow | Use the upstream worker kickoff and concise routing, with Aqua's explicit activation and Codex model contracts. |
 | `skills/poteto-mode/worker.md` | added | adapted-codex-workflow | Port the kickoff and authority guidance as a Codex worker reference. |
 | `skills/principle-attack-the-premise/SKILL.md` | changed | adapted-codex-workflow | Bring over portable workflow guidance while preserving the Codex runtime, authority, and explicit activation conventions. |

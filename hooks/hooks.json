@@ -36,19 +36,6 @@
           }
         ]
       }
-    ],
-    "SubagentStart": [
-      {
-        "matcher": "^pstack-poteto-agent$",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$PLUGIN_ROOT/hooks/scripts/poteto-subagent-context.mjs\"",
-            "timeout": 5,
-            "additionalContextLimit": 1200
-          }
-        ]
-      }
     ]
   }
 }

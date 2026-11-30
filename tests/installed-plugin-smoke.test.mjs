@@ -121,7 +121,7 @@ test("clean Codex profile installs, validates, and tears down the complete plugi
     records.map((record) => `${validation.plugin}:${record.name}`).sort());
   assert.ok(registered.every((record) => record.enabled));
   assert.deepEqual(native.hooks.map((hook) => [hook.eventName, hook.trustStatus]).sort(),
-    [["sessionEnd", "untrusted"], ["sessionStart", "untrusted"], ["subagentStart", "untrusted"], ["userPromptSubmit", "untrusted"]]);
+    [["sessionEnd", "untrusted"], ["sessionStart", "untrusted"], ["userPromptSubmit", "untrusted"]]);
   context.diagnostic(`native inventory: ${registered.length} skills; ${native.hooks.length} untrusted hooks`);
   const representative = JSON.parse(await fs.readFile(path.join(installedRoot, "evals/cases/representative.yaml"), "utf8"));
   assert.deepEqual(

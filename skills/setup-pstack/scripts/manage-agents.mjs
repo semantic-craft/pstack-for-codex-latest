@@ -5,6 +5,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { withAppServer } from "../../../scripts/app-server.mjs";
 
 const ROLE_SPECS = [
   {
@@ -33,11 +34,25 @@ const ROLE_SPECS = [
   },
 ];
 
+const WORKFLOW_ROLES = {
+  "feature, refactoring": { effort: "xhigh" },
+  "bug-fix": { effort: "xhigh" },
+  "perf-issue": { effort: "xhigh" },
+  hillclimb: { effort: "xhigh" },
+  "judgment and prose": { effort: "xhigh" },
+  "swarm workers": { effort: "high" },
+  "arena runners": { effort: "high", panel: true },
+  "arena cross-judge pool": { effort: "high", panel: true },
+  "interrogate reviewers": { effort: "high", panel: true },
+};
+const WORKFLOW_EFFORTS = ["xhigh", "high", "medium", "low"];
+const BUDGET_STEPS = ["large", "medium", "small"];
+
 function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
 }
 
-function layer(scope, projectRoot, userHome) {
+function layer(scope, projectRoot, codexHome) {
   if (scope === "project") {
     return {
       root: projectRoot,
@@ -47,12 +62,11 @@ function layer(scope, projectRoot, userHome) {
     };
   }
   if (scope === "user") {
-    const codexRoot = path.join(userHome, ".codex");
     return {
-      root: codexRoot,
-      agentsDir: path.join(codexRoot, "agents"),
-      receipt: path.join(codexRoot, "pstack-for-codex-agent-receipt.json"),
-      relative: (file) => path.relative(codexRoot, file),
+      root: codexHome,
+      agentsDir: path.join(codexHome, "agents"),
+      receipt: path.join(codexHome, "pstack-for-codex-agent-receipt.json"),
+      relative: (file) => path.relative(codexHome, file),
     };
   }
   throw new Error(`unsupported scope "${scope}"; expected project or user`);
@@ -78,10 +92,12 @@ async function listToml(directory, scope) {
   return records;
 }
 
-export async function scanAgentNames({ projectRoot = process.cwd(), userHome = os.homedir() } = {}) {
+export async function scanAgentNames({
+  projectRoot = process.cwd(), userHome = os.homedir(), codexHome = path.join(userHome, ".codex"),
+} = {}) {
   const records = [
     ...(await listToml(path.join(projectRoot, ".codex/agents"), "project")),
-    ...(await listToml(path.join(userHome, ".codex/agents"), "user")),
+    ...(await listToml(path.join(codexHome, "agents"), "user")),
   ];
   const byName = new Map();
   for (const record of records) {
@@ -117,6 +133,43 @@ export function resolveModelPolicy({ requested = null, observableModels = null }
     resolved: { ...requested },
     toml: { model: requested.model, model_reasoning_effort: requested.reasoning_effort },
   };
+}
+
+function resolveWorkflowModels(settings, observableModels) {
+  if (settings === null) return null;
+  const { budget = "large", roles } = settings ?? {};
+  const steps = BUDGET_STEPS.indexOf(budget);
+  if (steps < 0 || !roles || typeof roles !== "object" || Array.isArray(roles)) {
+    throw new Error("workflow profile requires a large, medium or small budget and a roles object");
+  }
+  const unverified = [];
+  const resolved = Object.fromEntries(Object.entries(roles).map(([name, choice]) => {
+    if (!Object.hasOwn(WORKFLOW_ROLES, name)) throw new Error(`unknown pstack workflow role "${name}"`);
+    const { effort, panel } = WORKFLOW_ROLES[name];
+    if (Boolean(panel) !== Array.isArray(choice) || (panel && !choice.length)) {
+      throw new Error(`workflow role "${name}" requires ${panel ? "a nonempty model list" : "one model"}`);
+    }
+    const ladder = WORKFLOW_EFFORTS.slice(WORKFLOW_EFFORTS.indexOf(effort) + steps);
+    const selections = (panel ? choice : [choice]).map((entry) => {
+      if (entry === "inherit-parent" || entry === "auto") return null;
+      let requested = entry;
+      if (typeof entry === "string") {
+        const model = observableModels?.find(({ slug }) => slug === entry);
+        const level = model ? ladder.find((value) => model.reasoning_efforts?.includes(value)) : ladder[0];
+        if (!level) throw new Error(`model "${entry}" supports no effort within the "${name}" budget`);
+        requested = { model: entry, reasoning_effort: level };
+      }
+      if (typeof requested?.model !== "string" || !requested.model ||
+          !WORKFLOW_EFFORTS.includes(requested.reasoning_effort)) {
+        throw new Error(`invalid model choice for "${name}"; use a model and effort at or below xhigh, or inherit-parent`);
+      }
+      const policy = resolveModelPolicy({ requested, observableModels });
+      if (policy.status === "unverified-inheritance" && !unverified.includes(name)) unverified.push(name);
+      return policy.resolved && { model: policy.resolved.model, reasoning_effort: policy.resolved.reasoning_effort };
+    });
+    return [name, panel ? selections : selections[0]];
+  }));
+  return { settings: { budget, roles }, roles: resolved, unverified };
 }
 
 async function readReceipt(file) {
@@ -188,12 +241,14 @@ export async function installAgents({
   pluginRoot,
   projectRoot = process.cwd(),
   userHome = os.homedir(),
+  codexHome = path.join(userHome, ".codex"),
   scope = "project",
   profile = {},
+  workflowProfile,
   observableModels = null,
 } = {}) {
   if (!pluginRoot) throw new Error("pluginRoot is required");
-  const target = layer(scope, projectRoot, userHome);
+  const target = layer(scope, projectRoot, codexHome);
   const currentReceipt = await readReceipt(target.receipt);
   validateReceipt(currentReceipt, scope, target);
   const divergence = await inspectOwnedFiles(currentReceipt, target);
@@ -204,7 +259,7 @@ export async function installAgents({
     );
   }
 
-  const inventory = await scanAgentNames({ projectRoot, userHome });
+  const inventory = await scanAgentNames({ projectRoot, codexHome });
   if (inventory.duplicates.length) {
     const duplicate = inventory.duplicates[0];
     throw new Error(`duplicate custom-agent name "${duplicate.name}" across: ${duplicate.files.join(", ")}`);
@@ -217,15 +272,25 @@ export async function installAgents({
     if (collision) throw new Error(`custom-agent name "${role.name}" is already owned by ${collision.file}`);
   }
 
+  const previousWorkflow = currentReceipt?.workflow_models;
+  const workflow = workflowProfile === undefined && observableModels === null
+    ? previousWorkflow ?? null
+    : resolveWorkflowModels(workflowProfile === undefined ? previousWorkflow?.settings ?? null : workflowProfile,
+      observableModels);
   const rendered = [];
   for (const role of ROLE_SPECS) {
-    const modelPolicy = resolveModelPolicy({ requested: profile[role.name] ?? null, observableModels });
+    const file = path.join(target.agentsDir, `${role.name}.toml`);
+    const previous = currentReceipt?.files.find((record) => record.path === target.relative(file))?.model_policy;
+    const explicit = Object.hasOwn(profile, role.name);
+    const modelPolicy = !explicit && previous && observableModels === null ? previous : resolveModelPolicy({
+      requested: explicit ? profile[role.name] : previous?.requested,
+      observableModels,
+    });
     const [template, prompt] = await Promise.all([
       fs.readFile(path.join(pluginRoot, role.template), "utf8"),
       fs.readFile(path.join(pluginRoot, role.prompt), "utf8"),
     ]);
     const content = `${renderTemplate(template, prompt, modelPolicy).trim()}\n`;
-    const file = path.join(target.agentsDir, `${role.name}.toml`);
     rendered.push({ role, modelPolicy, content, file, path: target.relative(file), sha256: sha256(content) });
   }
 
@@ -236,6 +301,7 @@ export async function installAgents({
     owner: "pstack-for-codex/setup-pstack",
     scope,
     created_at: new Date().toISOString(),
+    ...(workflow && { workflow_models: workflow }),
     files: rendered.map(({ role, modelPolicy, path: relativePath, sha256: hash }) => ({
       path: relativePath,
       sha256: hash,
@@ -247,11 +313,50 @@ export async function installAgents({
   };
   await fs.mkdir(path.dirname(target.receipt), { recursive: true });
   await fs.writeFile(target.receipt, `${JSON.stringify(receipt, null, 2)}\n`, { mode: 0o600 });
-  return { status: "installed", scope, receiptPath: target.relative(target.receipt), files: receipt.files };
+  return { status: "installed", scope, receiptPath: target.relative(target.receipt), files: receipt.files,
+    ...(workflow && { workflowModels: workflow }) };
 }
 
-export async function uninstallAgents({ projectRoot = process.cwd(), userHome = os.homedir(), scope = "project" } = {}) {
-  const target = layer(scope, projectRoot, userHome);
+async function readWorkflowModels({ projectRoot, codexHome }) {
+  for (const scope of ["project", "user"]) {
+    const target = layer(scope, projectRoot, codexHome);
+    const receipt = await readReceipt(target.receipt);
+    validateReceipt(receipt, scope, target);
+    if (receipt?.workflow_models) {
+      const { settings, roles, unverified } = receipt.workflow_models;
+      return { scope, budget: settings.budget, roles, requested: settings.roles, unverified };
+    }
+  }
+  return { scope: null, budget: null, roles: {}, requested: {}, unverified: [] };
+}
+
+async function discoverModels({ projectRoot, codexHome }) {
+  return withAppServer({ projectRoot, codexHome }, async (query) => {
+    const models = [];
+    const cursors = new Set();
+    let cursor = null;
+    do {
+      const { data, nextCursor } = await query("model/list", { limit: 100, cursor });
+      if (!Array.isArray(data)) throw new Error("invalid Codex model list");
+      for (const { model, supportedReasoningEfforts } of data) {
+        if (typeof model !== "string" || !Array.isArray(supportedReasoningEfforts) ||
+            supportedReasoningEfforts.some((entry) => typeof entry?.reasoningEffort !== "string")) {
+          throw new Error("invalid Codex model or reasoning effort");
+        }
+        models.push({ slug: model, reasoning_efforts: supportedReasoningEfforts.map((entry) => entry.reasoningEffort) });
+      }
+      cursor = nextCursor;
+      if (cursors.has(cursor)) throw new Error("Codex model discovery repeated a page");
+      cursors.add(cursor);
+    } while (cursor);
+    return models;
+  });
+}
+
+export async function uninstallAgents({
+  projectRoot = process.cwd(), userHome = os.homedir(), codexHome = path.join(userHome, ".codex"), scope = "project",
+} = {}) {
+  const target = layer(scope, projectRoot, codexHome);
   const receipt = await readReceipt(target.receipt);
   if (!receipt) return { status: "not-installed", scope, modified: [] };
   validateReceipt(receipt, scope, target);
@@ -288,19 +393,27 @@ async function main(argv) {
     options[flag.slice(2)] = value;
   }
   const pluginRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+  const userHome = path.resolve(options["user-home"] ?? os.homedir());
   const common = {
     pluginRoot,
     scope: options.scope ?? "project",
     projectRoot: path.resolve(options["project-root"] ?? process.cwd()),
-    userHome: path.resolve(options["user-home"] ?? os.homedir()),
+    codexHome: options["user-home"] || !process.env.CODEX_HOME
+      ? path.join(userHome, ".codex")
+      : path.resolve(process.env.CODEX_HOME),
   };
   if (options.profile) common.profile = JSON.parse(await fs.readFile(options.profile, "utf8"));
   if (options.models) common.observableModels = JSON.parse(await fs.readFile(options.models, "utf8"));
+  if (options["workflow-profile"]) {
+    common.workflowProfile = JSON.parse(await fs.readFile(options["workflow-profile"], "utf8"));
+  }
   let result;
   if (action === "install") result = await installAgents(common);
   else if (action === "uninstall") result = await uninstallAgents(common);
   else if (action === "scan") result = await scanAgentNames(common);
-  else throw new Error("usage: manage-agents.mjs <install|uninstall|scan> [--scope project|user] [--profile file] [--models file]");
+  else if (action === "models") result = await readWorkflowModels(common);
+  else if (action === "discover-models") result = await discoverModels(common);
+  else throw new Error("usage: manage-agents.mjs <install|uninstall|scan|models|discover-models> [--scope project|user] [--profile file] [--workflow-profile file] [--models file]");
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
 }
 

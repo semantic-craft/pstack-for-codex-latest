@@ -1,6 +1,6 @@
 # pstack for Codex
 
-`pstack-for-codex` is a Codex-native derivative of [pstack](https://github.com/cursor/plugins/tree/main/pstack). It packages deliberate engineering workflows as 60 explicit-only skills and 23 Poteto Mode playbooks.
+`pstack-for-codex` is a Codex-native derivative of [pstack](https://github.com/cursor/plugins/tree/main/pstack). It packages deliberate engineering workflows as 60 explicit-only skills and 22 Poteto Mode playbooks.
 
 Use `$poteto-mode` for a substantial engineering task. It selects a playbook, records the work as verifiable steps, and invokes narrower skills when the steps need them. The parent task keeps authority for integration, external writes, commits, pushes, and the final result.
 
@@ -19,7 +19,7 @@ For a local checkout, replace `Aqua-123/pstack-for-codex` with its absolute path
 codex plugin list --json
 ```
 
-Codex CLI `0.153.4` does not expose an offline runtime skill-index command. The release suite validates the skill catalog from the installed artifact; start a new task to exercise prompt-time skill discovery.
+The installed release check uses a fresh Codex App Server to verify that the complete plugin catalog is available before running a task. Start a new task after installation to load the updated catalog.
 
 All 60 skills require explicit invocation. Codex stores their full identities under the `pstack-for-codex` namespace. In a prompt, invoke a skill with its registered `$name`:
 
@@ -31,12 +31,12 @@ Start a new task after installation so Codex reloads the plugin catalog. See [Se
 
 ## Optional agent profiles
 
-The skills work without custom agent profiles. Use `$setup-pstack` only when you want to install the two optional profiles:
+The skills work without custom agent profiles. Use `$setup-pstack` when you want saved model choices by workflow role or the two optional custom agents:
 
 - `pstack-poteto-agent` for implementation and orchestration.
 - `pstack-comment-sicko` for read-only comment review.
 
-Setup writes either project profiles under `.codex/agents/` or user profiles under `~/.codex/agents/`. It records file hashes in a receipt and refuses to overwrite files owned by someone else. An explicit `model` and `reasoning_effort` pair is accepted only when a supported Codex model-list surface proves the pair. Otherwise the profile inherits the parent model and the receipt records that the requested pair is unverified.
+Setup discovers models and reasoning efforts through Codex. It writes project profiles under `.codex/agents/` or user profiles under the active Codex home. It records hashes and workflow choices in a receipt and refuses to overwrite files owned by someone else. Unknown model availability is recorded as unverified inheritance.
 
 Read [Agent setup and model evidence](./docs/codex-adaptation.md#agent-setup-and-model-evidence) before changing profiles.
 
@@ -101,11 +101,11 @@ node scripts/validate-plugin.mjs --json
 node --test tests/*.test.mjs
 cd skills/poteto-mode/scripts
 bun install --frozen-lockfile
-bun test --timeout 30000 check-plan.test.ts watch-pr
+bun test --timeout 30000 watch-pr
 bun run typecheck
 ```
 
-The `$statechart` scripts run on Node.js 22.18+ and have their own offline tests. Tests that need TLC skip themselves unless `TLA2TOOLS` points to `tla2tools.jar`:
+The `$statechart` scripts run on Node.js 22.18+. The following command runs the full Statechart suite, including both renderers. For live toolchain coverage, set `TLA2TOOLS` to the TLC jar, `JAVA` to a JDK executable if it is not on PATH, and `LEAN_SYSROOT` to Lean 4.34.1. The TLC tests compile the configuration oracle and require the JDK compiler. The toolchain tests report skips when their optional toolchain paths are absent.
 
 ```bash
 npm run test:statechart

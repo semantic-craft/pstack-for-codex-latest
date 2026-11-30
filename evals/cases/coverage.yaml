@@ -1554,27 +1554,6 @@
       }
     },
     {
-      "id": "playbook:orchestrate",
-      "kind": "playbook",
-      "source": "skills/poteto-mode/playbooks/orchestrate.md",
-      "case": "playbook-positive:orchestrate",
-      "positive_outcome": "Poteto routing selects orchestrate only when its documented signals and prerequisites match.",
-      "boundaries": [
-        "authority",
-        "capability",
-        "negative-trigger"
-      ],
-      "disposition": "explicit-only-through-poteto-mode",
-      "verdict": "passed-offline-contract",
-      "grades": {
-        "workflow": "required",
-        "role": "required",
-        "authority": "required",
-        "evidence": "required",
-        "stop_condition": "required"
-      }
-    },
-    {
       "id": "playbook:pause-safely",
       "kind": "playbook",
       "source": "skills/poteto-mode/playbooks/pause-safely.md",

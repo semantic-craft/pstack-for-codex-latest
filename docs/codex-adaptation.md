@@ -4,11 +4,11 @@ This document explains how the upstream pstack workflows map to Codex. It descri
 
 ## Skill registration
 
-The plugin manifest is [`.codex-plugin/plugin.json`](../.codex-plugin/plugin.json). The local marketplace manifest is [`.agents/plugins/marketplace.json`](../.agents/plugins/marketplace.json). Codex discovers 59 skills under `skills/`. Each skill has `agents/openai.yaml` metadata and sets `allow_implicit_invocation: false`.
+The plugin manifest is [`.codex-plugin/plugin.json`](../.codex-plugin/plugin.json). The local marketplace manifest is [`.agents/plugins/marketplace.json`](../.agents/plugins/marketplace.json). Codex discovers 60 skills under `skills/`. Each skill has `agents/openai.yaml` metadata and sets `allow_implicit_invocation: false`.
 
 Installed identities use the plugin namespace. Prompts use the explicit `$skill-name` form. Two long principle identities receive deterministic registered aliases to fit the 64-character namespaced identity limit. No skill is dropped.
 
-The 23 Poteto Mode playbooks remain ordinary Markdown resources under [`skills/poteto-mode/playbooks/`](../skills/poteto-mode/playbooks/). They are not independently registered skills.
+The 22 Poteto Mode playbooks remain ordinary Markdown resources under [`skills/poteto-mode/playbooks/`](../skills/poteto-mode/playbooks/). They are not independently registered skills.
 
 ## Session lifecycle and hook trust
 
@@ -16,7 +16,7 @@ Invoking `$poteto-mode` applies it to the current turn. Trusted session hooks ca
 
 The hook receipt is the only proof that later-turn activation succeeded. When a stable session identifier, project fingerprint, state file, or trusted receipt is unavailable, the status is `current-turn-only`. Resume and compaction do not change that rule. `disable $poteto-mode` clears matching session state.
 
-The hook configuration matches only `pstack-poteto-agent` for subagent context propagation. A generic agent does not become a Poteto agent by name similarity.
+The optional `pstack-poteto-agent` TOML profile embeds [`poteto-agent-prompt.md`](../skills/poteto-mode/references/poteto-agent-prompt.md) directly in `developer_instructions` (so no redundant subagent hook is needed). When that profile is unavailable, the parent includes the portable prompt in a generic delegate's brief. Generic delegates never inherit Poteto Mode merely because the parent session is active.
 
 ## Agent setup and model evidence
 
@@ -27,9 +27,9 @@ The upstream personas became portable prompts plus optional Codex TOML profiles:
 | Poteto implementation | [`poteto-agent-prompt.md`](../skills/poteto-mode/references/poteto-agent-prompt.md) | `pstack-poteto-agent` |
 | Comment review | [`comment-sicko-prompt.md`](../skills/no-comments/references/comment-sicko-prompt.md) | `pstack-comment-sicko` |
 
-`$setup-pstack` installs profiles at project or user scope. Its receipt records hashes and ownership. Upgrade and uninstall refuse a hash mismatch or duplicate agent name.
+`$setup-pstack` installs profiles at project or user scope and saves role choices for the engineering playbooks, swarm and ordered review panels. Its receipt records hashes and ownership. Upgrade refuses a hash mismatch or duplicate agent name. Uninstall preserves divergent files for review.
 
-A configured model is a request, not runtime evidence. Setup validates a `model` and `reasoning_effort` pair only against a supported live model list. When that list is unavailable, the profile inherits the parent and the receipt records `unverified-inheritance`. Runtime reports identify the served model only when a supported surface exposes it.
+Setup reads the native model list through the Codex App Server. It validates a `model` and `reasoning_effort` pair against the advertised choices. When the list is unavailable, the profile inherits the parent and the receipt records `unverified-inheritance`. Runtime reports identify the served model only when a supported surface exposes it. Arena can use a different Codex model as an independent judge when only one provider is available, and reports the limit on diversity.
 
 ## Delegation and shared filesystems
 
@@ -53,7 +53,7 @@ Connectors, browser or app control, issue trackers, chat systems, review APIs, m
 
 ## Bun scripts
 
-Plugin discovery and the Node.js tests do not require Bun. The watch-PR programs under [`skills/poteto-mode/scripts/`](../skills/poteto-mode/scripts/) do. Run `bun install --frozen-lockfile`, `bun test --timeout 30000 check-plan.test.ts watch-pr`, and `bun run typecheck` from that directory before releasing changes to those programs.
+Plugin discovery and the Node.js tests do not require Bun. The watch-PR programs under [`skills/poteto-mode/scripts/`](../skills/poteto-mode/scripts/) do. Run `bun install --frozen-lockfile`, `bun test --timeout 30000 watch-pr`, and `bun run typecheck` from that directory before releasing changes to those programs.
 
 When Bun is unavailable, validation reports the missing capability. A workflow that needs those scripts must use its declared fallback or stop.
 

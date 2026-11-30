@@ -67,7 +67,7 @@ The default answer is `$poteto-mode`, which runs most of the others when its ste
 | Turn their own working habits into a personal mode skill | [`$automate-me`](../automate-me/SKILL.md) |
 | Turn what a finished task taught into skill edits | [`$reflect`](../reflect/SKILL.md) |
 | Stop agents from repeating the same mistakes in this repo | [`$correct`](../correct/SKILL.md) |
-| Build a page whose buttons wake a Grok Bot over a webhook | [`$make-bot-ui`](../make-bot-ui/SKILL.md) |
+| Build a local page whose buttons send authenticated JSON to a webhook service | [`$make-bot-ui`](../make-bot-ui/SKILL.md) |
 | Find their way around pstack | `$poteto-help` |
 
 If a skill directory next to this one is missing from the table, read its frontmatter and route by its description. The `principle-*` directories are covered under principles below.
@@ -79,9 +79,9 @@ Close calls:
 - `$architect` implements right after it settles the design. Add "with checkpoint" to review the design before it writes code.
 - `$interrogate` reviews the diff. `$blast-radius` looks for breakage outside the diff and proves the one fact that makes the change safe.
 - `$recall` rebuilds context across recent chats. `$ketchup` covers only this chat since the user's last message. Resuming one specific chat or branch is the Session pickup playbook.
-- `$figure-it-out` designs one rigorous run. The Orchestrate playbook runs a program that spans days and many PRs. The Autonomous run playbook drives one task to a finish condition.
+- `$figure-it-out` designs one rigorous run. The Autonomous run playbook drives one task to a finish condition.
 
-Optional capabilities are detected at runtime. `$deslop` and live-control skills are separate dependencies. Use supported Codex goals or thread heartbeats only when the user authorizes that lifecycle. A plain engineering request creates no lifecycle objects. Orchestrate is a playbook, not a separate skill.
+Optional capabilities are detected at runtime. `$deslop` and live-control skills are separate dependencies. Use supported Codex goals or thread heartbeats only when the user authorizes that lifecycle. A plain engineering request creates no lifecycle objects.
 
 ## Playbooks and principles
 

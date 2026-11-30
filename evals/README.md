@@ -6,11 +6,11 @@ This directory is the release ledger for `pstack-for-codex` version `0.5.0`, der
 
 | Evidence | Verdict |
 |---|---|
-| Codex | `codex-cli 0.153.4` observed during the 2026-09-10 local installed smoke; the smoke records the executing CLI string again in TAP output. |
-| Models | No model inventory was exposed by the exercised plugin CLI. Actual model names and effort pairs are therefore **unverified/inherited**, not claimed. Setup tests cover supplied observable-model fixtures and unsupported pairs. |
+| Codex | The installed smoke records the executing CLI version in TAP and queries a fresh App Server. |
+| Models | The installed release smoke has no account configuration. It checks inherited settings; authenticated model enumeration and dispatch require separate native tests. Setup tests cover workflow budgets, preserved choices, and rejection of unsupported pairs. |
 | Permissions | Offline verification used the host's observable local process permissions. No live connector permission or model-generated write was exercised. Installed smoke uses only a temporary `CODEX_HOME` and temporary marketplace. |
 | Offline tests | `npm run verify:offline` checks the baseline, static plugin, lifecycle, tooling, Benny fake adapters, and documentation without installing into a Codex profile. `npm run verify` remains an alias for this offline-only target. |
-| Installed behavior | `npm run test:installed` requires the `codex` CLI, adds the local marketplace, installs the plugin into a fresh temporary Codex profile, validates the installed skill files, runs setup/teardown and hook boundary checks, and proves that the exact installed path is removed. Codex CLI `0.146.0` exposes no offline runtime skill-index command, so this does not claim fresh-task skill discovery or model dispatch. |
+| Installed behavior | `npm run test:installed` requires the `codex` CLI, installs into a fresh temporary profile, verifies the exact native skill catalog and initial hook trust, exercises setup and hook boundaries, then proves that both the installed files and native catalog entries disappear on removal. |
 | Benny canaries | `not-run`: both automation descriptors remain `PAUSED`. Read-only, test-channel triage, repro-only, bounded-fix, concurrent-race, and ambiguous-write canaries require operator-owned real adapters before activation. |
 
 ## Release disposition

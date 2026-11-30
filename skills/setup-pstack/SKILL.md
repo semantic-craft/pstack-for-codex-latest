@@ -20,9 +20,9 @@ Read `references/model-profile.md` before changing configuration. The portable p
 
 ## Model policy
 
-Ask whether each role should inherit the parent or request an explicit `model` plus `reasoning_effort` pair. If the user wants a reasoning budget, offer unlimited (`max`), large (`xhigh`), medium (`high`), and small (`medium`). A budget is a requested effort, not an entitlement. Validate it separately for every chosen model. Do not write an unsupported pair or silently replace the user's choice. Existing receipted model and effort choices remain the starting point.
+Offer large (`xhigh` target), medium (`high`), and small (`medium`) for workflow roles. A budget is a requested effort, not an entitlement. Show the detected choices, the proposed workflow roles and any retained choices before installing. Validate each model and effort. Existing receipted choices remain the starting point.
 
-If a supported Codex model-list surface is observable, convert it to JSON records shaped like:
+Run `node scripts/manage-agents.mjs discover-models --project-root <repo>` to read Codex's authenticated model list without opening a thread. Save the resulting JSON for `--models`. When a supported model list is already observable in the host, use records shaped like:
 
 ```json
 [{"slug":"gpt-5.6-sol","reasoning_efforts":["low","medium","high","xhigh","max","ultra"]}]
@@ -39,18 +39,33 @@ Profiles are a JSON object keyed by namespaced agent name:
 }
 ```
 
+Workflow choices use a separate JSON input. Use the supported model list for selection:
+
+```json
+{
+  "budget": "medium",
+  "roles": {
+    "bug-fix": "inherit-parent",
+    "interrogate reviewers": ["gpt-5.6-sol", {"model": "gpt-5.6-terra", "reasoning_effort": "medium"}]
+  }
+}
+```
+
+The single-seat roles are `feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, `judgment and prose`, and `swarm workers`. The ordered lists are `arena runners`, `arena cross-judge pool`, and `interrogate reviewers`. Each value can inherit, request a model at the budget's effort, or supply an exact model and effort at or below `xhigh`. An omitted role keeps its skill's default. To change existing workflow choices, read the active settings and preserve every role the user did not ask to change.
+
 ## Execute
 
 The helper is `scripts/manage-agents.mjs` relative to this skill.
 
 ```text
 node scripts/manage-agents.mjs scan --project-root <repo> --user-home <home>
+node scripts/manage-agents.mjs models --project-root <repo> --user-home <home>
 node scripts/manage-agents.mjs install --scope project --project-root <repo> --user-home <home>
 node scripts/manage-agents.mjs install --scope user --project-root <repo> --user-home <home>
 node scripts/manage-agents.mjs uninstall --scope project --project-root <repo> --user-home <home>
 ```
 
-Add `--profile <json-file>` for requested pairs and `--models <json-file>` only when the list came from an observable supported surface. Do not create temporary files containing secrets; these files contain model identifiers only.
+Add `--profile <json-file>` for custom-agent pairs, `--workflow-profile <json-file>` for workflow choices, and `--models <json-file>` only when the list came from an observable supported surface. These inputs contain model identifiers and efforts only. `models` reports effective choices plus the saved request when present.
 
 On success, report the scope, written paths, receipt path, and each role's configuration status. Say that new profiles apply to newly spawned agents. When a panel inherits or loses distinct profiles, report reduced model diversity instead of claiming which model served it.
 

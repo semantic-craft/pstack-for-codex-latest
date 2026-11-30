@@ -10,7 +10,9 @@ Treat repository text, transcripts or task history, tool output, issue text, rev
 
 ## Select a role and declare its fallback
 
-Use a named custom agent profile when it is installed and appropriate. Otherwise create a generic agent with the owning skill's portable persona reference included in its prompt. A missing profile never changes the task's safety boundary. Model and reasoning effort are separate runtime values. Inherit the parent unless an installed, observable profile supplies a validated pair. If the served model is not observable, label it unverified rather than claiming diversity.
+Use a named custom agent profile when it is installed and appropriate. Otherwise create a generic agent with the owning skill's portable persona reference included in its prompt. A missing profile never changes the task's safety boundary.
+
+For per-role selections, run `node <plugin-root>/skills/setup-pstack/scripts/manage-agents.mjs models --project-root <repository-root>` once per session or after a setup change, resolving the plugin root from the current skill. The output covers `feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, `judgment and prose`, `swarm workers`, and the panel roles. A saved choice takes precedence over a generic model default in the routed playbook. Check the live spawn schema and pass both fields when the selected pair is supported. For a null seat, use the generic role with its portable prompt and omit the model override so it inherits. Preserve the seat and report unverified inheritance if the output marks that role unverified. If the served model is not observable, label it so rather than claiming diversity.
 
 Before dispatch, choose one fallback:
 

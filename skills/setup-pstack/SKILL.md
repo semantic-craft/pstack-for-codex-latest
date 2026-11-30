@@ -13,6 +13,7 @@ Read `references/model-profile.md` before changing configuration. The portable p
 
 - Require explicit user intent for install, upgrade, or uninstall.
 - Ask for `project` or `user` scope when it is not clear. Project scope is the safer default only when the user says to configure the current repository.
+- Use the host's approved write surface for the selected Codex configuration directory. If the sandbox protects it and approval is unavailable or declined, report the intended configuration and leave the project and user profiles untouched.
 - Scan both project and user agent directories before a write. Stop on duplicate TOML `name` fields regardless of filename or layer.
 - Never overwrite another owner. Update or remove only files whose current SHA-256 matches this setup's receipt.
 - A modified, missing, or relocated receipted file requires review; leave profiles and receipt untouched.

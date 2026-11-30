@@ -105,7 +105,7 @@ bun test --timeout 30000 check-plan.test.ts watch-pr
 bun run typecheck
 ```
 
-The `$statechart` scripts run on Node.js 22.18+. The following command runs the full Statechart suite, including both renderers. For live toolchain coverage, set `TLA2TOOLS` to the TLC jar, `JAVA` to the JVM if it is not on PATH, and `LEAN_SYSROOT` to Lean 4.34.1. The toolchain tests report skips when the corresponding paths are absent.
+The `$statechart` scripts run on Node.js 22.18+. The following command runs the full Statechart suite, including both renderers. For live toolchain coverage, set `TLA2TOOLS` to the TLC jar, `JAVA` to a JDK executable if it is not on PATH, and `LEAN_SYSROOT` to Lean 4.34.1. The TLC tests compile the configuration oracle and require the JDK compiler. The toolchain tests report skips when their optional toolchain paths are absent.
 
 ```bash
 npm run test:statechart

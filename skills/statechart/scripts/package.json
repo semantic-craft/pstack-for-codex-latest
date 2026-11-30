@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "pretest": "node test/require-jdk.mjs",
     "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=3 test/*.test.ts"
   },
   "devDependencies": {

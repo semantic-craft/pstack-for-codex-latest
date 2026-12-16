@@ -136,7 +136,7 @@ Plugin removal does not delete project or user files created by `$setup-pstack` 
 
 ## Origin and maintenance
 
-Version 0.6.0 tracks pstack 0.15.51. Use [$no-prose](skills/no-prose/SKILL.md) to audit agent instructions. The Eval playbook now includes negative controls, repeated trials and order swaps.
+Version 0.6.1 tracks pstack 0.15.51. Use [$no-prose](skills/no-prose/SKILL.md) to audit agent instructions. The Eval playbook now includes negative controls, repeated trials and order swaps.
 
 The pstack 0.15.49 refresh adds `$reframe` and Lean 4 proof charts to `$statechart`. It also updates the design, reflection, writing, and worker guidance for Codex.
 

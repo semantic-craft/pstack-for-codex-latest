@@ -13,6 +13,7 @@ export const CLEANUP_CONCURRENCY = 16;
 const ACTIVATION = /^\s*(?:\$(?:pstack-for-codex:)?poteto-mode|\/(?:po|poteto-mode))(?:\s|$)/u;
 const LINKED_ACTIVATION = /^\s*\[\$(?:pstack-for-codex:)?poteto-mode\]\((\/[^()\\\x00-\x1f]+\/skills\/poteto-mode\/SKILL\.md)\)(?:\s|$)/u;
 const MODE_SKILL = fileURLToPath(new URL("../../skills/poteto-mode/SKILL.md", import.meta.url));
+const MODE_CONTEXT = `Read and apply $poteto-mode from ${MODE_SKILL}. Stay within the current user request.`;
 const DISABLE = /^\s*disable \$poteto-mode[.!]?\s*$/iu;
 const MAX_SESSION_ID_LENGTH = 512;
 
@@ -212,7 +213,7 @@ export async function handleHook(input, options = {}) {
     return {
       hookSpecificOutput: {
         hookEventName: "SessionStart",
-        additionalContext: "Poteto Mode remains active for this resumed or compacted session. Apply the $poteto-mode skill. Do not infer authority beyond the user request.",
+        additionalContext: `Poteto sticky receipt: Poteto Mode remains active for this resumed or compacted session. ${MODE_CONTEXT}`,
       },
     };
   }
@@ -234,7 +235,7 @@ export async function handleHook(input, options = {}) {
     return {
       hookSpecificOutput: {
         hookEventName: "UserPromptSubmit",
-        additionalContext: `Poteto sticky receipt: trusted session hook persisted this mode. Read and apply $poteto-mode from ${MODE_SKILL} for this request. Stay within the user request.`,
+        additionalContext: `Poteto sticky receipt: trusted session hook persisted this mode. ${MODE_CONTEXT}`,
       },
     };
   }
@@ -249,7 +250,7 @@ export async function handleHook(input, options = {}) {
   return {
     hookSpecificOutput: {
       hookEventName: "UserPromptSubmit",
-      additionalContext: "Poteto Mode is active for this session. Apply the $poteto-mode skill for this turn. Do not infer authority beyond the user request.",
+      additionalContext: `Poteto sticky receipt: Poteto Mode is active for this session. ${MODE_CONTEXT}`,
     },
   };
 }

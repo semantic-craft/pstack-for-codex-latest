@@ -326,3 +326,21 @@ test("submitted Poteto aliases load the skill and keep the next turn active", as
     assert.equal(classifyPrompt(prompt), "inactive");
   }
 });
+
+test("only explicit activation can replace a missing receipt", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const input = await load("activate.json");
+  const { receipt } = statePaths(pluginData, input.session_id);
+  await handleHook(input, { pluginData });
+  await fs.rm(receipt);
+  for (const event of [
+    { hook_event_name: "SessionEnd" },
+    { hook_event_name: "SessionStart", source: "resume" },
+    { hook_event_name: "SessionStart", source: "compact" },
+    { hook_event_name: "UserPromptSubmit", prompt: "continue" },
+  ]) {
+    assert.equal(await handleHook({ ...input, ...event }, { pluginData }), null);
+    await assert.rejects(fs.stat(receipt), { code: "ENOENT" });
+  }
+  assert.match((await handleHook(input, { pluginData })).hookSpecificOutput.additionalContext, /sticky receipt/);
+});

@@ -15,8 +15,8 @@ test("fork and upstream identities remain separate", async () => {
     readJson("package.json"),
     readJson("upstream.lock.json"),
   ]);
-  assert.equal(manifest.version, "0.6.1");
-  assert.equal(packageJson.version, "0.6.1");
+  assert.equal(manifest.version, "1.0.0");
+  assert.equal(packageJson.version, "1.0.0");
   assert.equal(lock.source.version, "0.15.51");
   assert.equal(lock.source.commit, "aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb");
   assert.equal(lock.inventory.fileCount, 643);

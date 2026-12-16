@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -47,6 +49,11 @@ test("only a leading explicit invocation activates and the disable phrase is exa
   assert.equal(classifyPrompt("I mentioned $poteto-mode casually"), "inactive");
   assert.equal(classifyPrompt("`$poteto-mode` is the invocation"), "inactive");
   assert.equal(classifyPrompt("poteto mode please"), "inactive");
+});
+
+test("the marketplace starter activates only the intended mode", async () => {
+  const manifest = JSON.parse(await fs.readFile(path.join(root, ".codex-plugin/plugin.json"), "utf8"));
+  assert.deepEqual(manifest.interface.defaultPrompt.map(classifyPrompt), ["activate", "inactive", "inactive"]);
 });
 
 const skillPath = "/Users/baker/.codex/plugins/cache/pstack-for-codex-local/pstack-for-codex/0.2.0/skills/poteto-mode/SKILL.md";
@@ -141,9 +148,43 @@ test("concurrent activation writes remain atomic and task-local", async (t) => {
     const state = JSON.parse(await fs.readFile(targets.state, "utf8"));
     assert.equal(state.schema, STATE_SCHEMA);
     assert.equal(state.active, true);
+    const receipt = JSON.parse(await fs.readFile(targets.receipt, "utf8"));
+    assert.equal(receipt.lastHookAt, state.updatedAt);
   }
   const files = await fs.readdir(path.join(pluginData, "poteto-mode/sessions"));
   assert.equal(files.some((name) => name.endsWith(".tmp")), false);
+});
+
+test("activation reclaims empty and abandoned locks and unlocks after write failure", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const activation = await load("activate.json");
+  const targets = statePaths(pluginData, activation.session_id);
+  const child = spawnSync(process.execPath, ["-e", ""]);
+  assert.equal(child.status, 0);
+  const lock = path.join(targets.root, `${path.basename(targets.state)}.lock`);
+  await fs.mkdir(lock, { recursive: true });
+  // Windows refuses to rename over an existing directory, even if empty.
+  const rename = fs.rename;
+  const strictRename = t.mock.method(fs, "rename", async (from, to) => {
+    if (to === lock && await fs.stat(lock).then(() => true, () => false)) {
+      throw Object.assign(new Error("destination exists"), { code: "EPERM" });
+    }
+    return rename(from, to);
+  });
+  assert.ok(await handleHook(activation, { pluginData }));
+  strictRename.mock.restore();
+  assert.deepEqual((await fs.readdir(targets.root)).sort(), ["receipts", "sessions"]);
+
+  await fs.mkdir(path.join(lock, `${child.pid}.${randomUUID()}`), { recursive: true });
+  assert.ok(await handleHook(activation, { pluginData }));
+  assert.deepEqual((await fs.readdir(targets.root)).sort(), ["receipts", "sessions"]);
+
+  await fs.rm(targets.receipt);
+  await fs.mkdir(targets.receipt);
+  await assert.rejects(handleHook(activation, { pluginData }));
+  assert.deepEqual((await fs.readdir(targets.root)).sort(), ["receipts", "sessions"]);
+  await fs.rmdir(targets.receipt);
+  assert.ok(await handleHook(activation, { pluginData }));
 });
 
 test("explicit opt-out removes this session's state", async (t) => {
@@ -152,6 +193,29 @@ test("explicit opt-out removes this session's state", async (t) => {
   const disabled = await handleHook(await load("disable.json"), { pluginData, now: 2_000 });
   assert.match(disabled.hookSpecificOutput.additionalContext, /Poteto Mode disabled/);
   assert.equal(await handleHook(await load("later-turn.json"), { pluginData, now: 3_000 }), null);
+});
+
+test("an in-flight continuation cannot restore a disabled session", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const activation = await load("activate.json");
+  const disable = await load("disable.json");
+  const targets = statePaths(pluginData, activation.session_id);
+  await handleHook(activation, { pluginData, now: 1_000 });
+  let disabled = false;
+  const readFile = fs.readFile;
+  t.mock.method(fs, "readFile", async (target, ...args) => {
+    const snapshot = await readFile(target, ...args);
+    if (target === targets.receipt && !disabled) {
+      disabled = true;
+      await handleHook(disable, { pluginData, now: 3_000 });
+    }
+    return snapshot;
+  });
+  const continuation = await handleHook(await load("later-turn.json"), { pluginData, now: 2_000 });
+  assert.ok(disabled);
+  assert.equal(continuation, null);
+  await assert.rejects(fs.stat(targets.state), { code: "ENOENT" });
+  await assert.rejects(fs.stat(targets.receipt), { code: "ENOENT" });
 });
 
 test("opt-out removes authority state before its ancillary receipt and propagates failure", async () => {
@@ -219,6 +283,38 @@ test("definitively malformed state is deleted", async (t) => {
     now: 2_000,
   }), null);
   await assert.rejects(fs.stat(targets.state), { code: "ENOENT" });
+});
+
+test("cleanup cannot delete a session renewed after an expired or malformed read", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const activation = { ...await load("activate.json"), prompt: "/po task" };
+  const sessionId = activation.session_id;
+  const targets = statePaths(pluginData, sessionId);
+  const now = DEFAULT_TTL_MS + 2_000;
+
+  for (const target of [targets.state, targets.receipt]) {
+    for (const malformed of [false, true]) {
+      await handleHook(activation, { pluginData, now: 1_000 });
+      if (malformed) await fs.writeFile(target, "{bad");
+      let renewed = false;
+      const fileSystem = {
+        ...fs,
+        async readFile(file, encoding) {
+          const snapshot = await fs.readFile(file, encoding);
+          if (file === target && !renewed) {
+            renewed = true;
+            await handleHook(activation, { pluginData, now });
+          }
+          return snapshot;
+        },
+      };
+      await collectExpired(pluginData, now, DEFAULT_TTL_MS, { fileSystem });
+      assert.ok(renewed);
+      const status = await hookStatus({ pluginData, sessionId, cwd: activation.cwd, now });
+      assert.equal(status.status, "active", status.reason);
+      assert.equal(status.lastHookAt, new Date(now).toISOString());
+    }
+  }
 });
 
 test("transient cleanup read errors retain persisted state and propagate", async () => {
@@ -343,4 +439,18 @@ test("only explicit activation can replace a missing receipt", async (t) => {
     await assert.rejects(fs.stat(receipt), { code: "ENOENT" });
   }
   assert.match((await handleHook(input, { pluginData })).hookSpecificOutput.additionalContext, /sticky receipt/);
+});
+
+test("a stale receipt cannot attest a newer state after a partial write", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const input = await load("activate.json");
+  const { receipt } = statePaths(pluginData, input.session_id);
+  await handleHook(input, { pluginData, now: 1000 });
+  const old = await fs.readFile(receipt);
+  await handleHook(input, { pluginData, now: 2000 });
+  await fs.writeFile(receipt, old);
+  const options = { pluginData, now: 3000 };
+  assert.equal(await handleHook({ ...input, prompt: "continue" }, options), null);
+  assert.equal(await handleHook({ ...input, hook_event_name: "SessionStart", source: "resume" }, options), null);
+  assert.ok(await handleHook(input, options));
 });

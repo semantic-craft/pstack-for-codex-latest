@@ -4,18 +4,24 @@
 
 Use `$poteto-mode` for a substantial engineering task. It selects a playbook, records the work as verifiable steps, and invokes narrower skills when the steps need them. The parent task keeps authority for integration, external writes, commits, pushes, and the final result.
 
-In the desktop composer, type `$po` and select **Poteto Mode**. With trusted plugin hooks, you can also submit `/po fix the failing test` as text. This alias runs on submission. For desktop slash suggestions, copy [po.md](./templates/prompts/po.md) to `~/.codex/prompts/po.md` in the active Codex home and open a new window. Type `/po` and select `prompts:po`. Use `$` to search the full skill catalog.
+In the desktop composer, type `$po` and select **Poteto Mode**. To search all skills, type `$`. With trusted hooks, submitting plain text starting with `/po` also activates the mode.
+
+### Desktop slash shortcuts
+
+If the slash menu shows commands but omits skills, run `node scripts/shortcuts.mjs install` from this checkout. Open a new Codex window. In an empty composer, type `/po`, select **prompts:p-o** or **prompts:po**, then append your task. The extra spelling helps the desktop fuzzy matcher rank Poteto Mode first. Check the selected name before sending. Type `/architect` and choose **prompts:architect** for architecture work.
+
+This optional installer adds local prompt files for all 61 skills and two aliases in the active Codex home's `prompts` directory. It leaves conflicts untouched. Use `node scripts/shortcuts.mjs status` to inspect coverage. Before uninstalling, run `node scripts/shortcuts.mjs remove` to delete exact template matches, including a manually copied [po.md](./templates/prompts/po.md). Edited files remain.
 
 ## Install
 
 This public repository is a Codex marketplace. Install it directly from GitHub:
 
 ```bash
-codex plugin marketplace add Aqua-123/pstack-for-codex
+codex plugin marketplace add semantic-craft/pstack-for-codex-latest
 codex plugin add pstack-for-codex@pstack-for-codex-local
 ```
 
-For a local checkout, replace `Aqua-123/pstack-for-codex` with its absolute path. Confirm the installed plugin:
+For a local checkout, replace `semantic-craft/pstack-for-codex-latest` with its absolute path. Confirm the installed plugin:
 
 ```bash
 codex plugin list --json
@@ -136,7 +142,7 @@ Plugin removal does not delete project or user files created by `$setup-pstack` 
 
 ## Origin and maintenance
 
-Version 0.6.1 tracks pstack 0.15.51. Use [$no-prose](skills/no-prose/SKILL.md) to audit agent instructions. The Eval playbook now includes negative controls, repeated trials and order swaps.
+Version 1.0.0 tracks pstack 0.15.51. Use [$no-prose](skills/no-prose/SKILL.md) to audit agent instructions. The Eval playbook now includes negative controls, repeated trials and order swaps.
 
 The pstack 0.15.49 refresh adds `$reframe` and Lean 4 proof charts to `$statechart`. It also updates the design, reflection, writing, and worker guidance for Codex.
 

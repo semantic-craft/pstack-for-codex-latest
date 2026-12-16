@@ -4,7 +4,7 @@
 
 Use `$poteto-mode` for a substantial engineering task. It selects a playbook, records the work as verifiable steps, and invokes narrower skills when the steps need them. The parent task keeps authority for integration, external writes, commits, pushes, and the final result.
 
-In the desktop composer, type `$po` and select **Poteto Mode**. With trusted plugin hooks, you can also submit `/po fix the failing test` or `/poteto-mode fix the failing test` as text. These aliases run on submission. The desktop app controls slash menu suggestions.
+In the desktop composer, type `$po` and select **Poteto Mode**. With trusted plugin hooks, you can also submit `/po fix the failing test` as text. This alias runs on submission. For desktop slash suggestions, run `node scripts/install-desktop-prompts.mjs` from this checkout and open a new window. Type `/po` and select `prompts:po`. The installer adds a prompt per skill plus the short alias under `~/.codex/prompts` or the configured Codex home. It preserves existing files.
 
 ## Install
 

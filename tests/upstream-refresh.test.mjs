@@ -7,30 +7,6 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const checker = path.join(root, "skills/poteto-mode/scripts/check-plan.mjs");
-
-test("plan checker accepts inherited or concrete Codex roles and rejects missing roles and stale cadence", async (context) => {
-  const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "pstack-plan-refresh-"));
-  context.after(() => fs.rm(temporary, { recursive: true, force: true }));
-  const playbook = await fs.readFile(path.join(root, "skills/poteto-mode/playbooks/multi-phase-plan.md"), "utf8");
-  const plan = playbook.split("````markdown\n")[1].split("\n````")[0].replace(/<[^>]+>/g, "fixture");
-  const fixture = path.join(temporary, "plan.md");
-  async function run(content) {
-    await fs.writeFile(fixture, content);
-    return spawnSync(process.execPath, [checker, fixture], { encoding: "utf8" });
-  }
-  const inherited = await run(plan);
-  assert.equal(inherited.status, 0, inherited.stderr);
-  assert.match(inherited.stdout, /1 PR sections, 0 problems/);
-  const concrete = await run(plan.replaceAll("the configured fast profile", "`gpt-6.1-sol`"));
-  assert.equal(concrete.status, 0, concrete.stderr);
-  const missing = await run(plan.replaceAll("the configured fast profile", "`<swarm workers model>`"));
-  assert.equal(missing.status, 1);
-  assert.match(missing.stderr, /model filled in/);
-  const stale = await run(plan.replaceAll("hourly audit", "30-minute audit"));
-  assert.equal(stale.status, 1);
-  assert.match(stale.stderr, /hourly audit/);
-});
 
 test("decision log initializes an empty file and preserves prior rows on append", async (context) => {
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "pstack-log-refresh-"));
@@ -58,18 +34,14 @@ test("refresh ledger pins every source delta, addition, and deletion", async () 
   const current = new Map(lock.files.map((entry) => [entry.path, entry.sha256]));
   const changed = [...current].filter(([name, hash]) => previous.get(name) !== hash);
   const deleted = [...previous.keys()].filter((name) => !current.has(name));
-  assert.equal(changed.length, 160);
-  assert.equal(deleted.length, 10);
+  assert.equal(changed.length, 10);
+  assert.equal(deleted.length, 0);
   assert.deepEqual(
     new Set(map.refreshDecisions.map((entry) => entry.path)),
     new Set([...changed.map(([name]) => name), ...deleted]),
   );
   const added = map.refreshDecisions.filter((entry) => entry.kind === "added").map((entry) => entry.path);
-  assert.deepEqual(added.filter((name) => !name.startsWith("skills/statechart/")).sort(), [
-    "skills/poteto-mode/worker.md",
-    "skills/reframe/SKILL.md",
-  ]);
-  assert.equal(added.filter((name) => name.startsWith("skills/statechart/")).length, 90);
+  assert.deepEqual(added, ["skills/no-prose/SKILL.md"]);
   assert.ok(deleted.every((name) => !map.entries.some((entry) => entry.upstreamPath === name)));
   for (const decision of map.refreshDecisions) {
     assert.equal(decision.oldSha256, previous.get(decision.path) ?? null);

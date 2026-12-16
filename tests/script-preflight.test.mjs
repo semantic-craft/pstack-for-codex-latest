@@ -15,9 +15,7 @@ test("Codex package identity is consistent", () => {
   assert.equal(packageJson.name, "@pstack-for-codex/poteto-mode-tools");
   assert.match(lock, /"name": "@pstack-for-codex\/poteto-mode-tools"/);
   assert.doesNotMatch(lock, /@cursor-skill/);
-  const checker = readFileSync(join(scripts, "check-plan.mjs"), "utf8");
-  assert.doesNotMatch(checker, /grok-4\.6-fast-xhigh|"\/goal"/);
-  assert.match(checker, /configured fast profile/);
+  assert.equal(existsSync(join(scripts, "check-plan.mjs")), false);
 });
 
 test("missing Bun fails before dependency state is created", async () => {

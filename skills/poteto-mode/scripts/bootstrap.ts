@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const defaultScriptsDirectory = dirname(fileURLToPath(import.meta.url));
@@ -11,56 +12,14 @@ export interface DependencyBootstrapOptions {
   readonly env?: NodeJS.ProcessEnv;
 }
 
-function runBun(
-  bun: string,
-  args: readonly string[],
-  options: {
-    readonly cwd?: string;
-    readonly env: NodeJS.ProcessEnv;
-    readonly stdio?: "pipe" | "inherit";
-  }
-): { readonly status: number | null; readonly stdout: string; readonly stderr: string } {
-  try {
-    if (options.stdio === "inherit") {
-      execFileSync(bun, [...args], {
-        cwd: options.cwd,
-        env: options.env,
-        stdio: "inherit",
-      });
-      return { status: 0, stdout: "", stderr: "" };
-    }
-    const stdout = execFileSync(bun, [...args], {
-      cwd: options.cwd,
-      env: options.env,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    return { status: 0, stdout: stdout ?? "", stderr: "" };
-  } catch (error) {
-    const failure = error as {
-      status?: number | null;
-      stdout?: string | Buffer;
-      stderr?: string | Buffer;
-      message?: string;
-    };
-    if (options.stdio === "inherit") {
-      return { status: failure.status ?? 1, stdout: "", stderr: "" };
-    }
-    return {
-      status: failure.status ?? 1,
-      stdout: String(failure.stdout ?? ""),
-      stderr: String(failure.stderr ?? failure.message ?? ""),
-    };
-  }
-}
-
 function resolveBunExecutable(env: NodeJS.ProcessEnv): string {
   const executable = basename(process.execPath).toLowerCase();
   const candidate = executable === "bun" || executable === "bun.exe"
     ? process.execPath
     : "bun";
-  const probe = runBun(candidate, ["--version"], { env, stdio: "pipe" });
-  if (probe.status !== 0) {
+  try {
+    execFileSync(candidate, ["--version"], { env, stdio: "ignore" });
+  } catch {
     throw new Error(
       "Bun is required to run pstack-for-codex tools. Install Bun and retry."
     );
@@ -78,53 +37,40 @@ function currentInstallKey(scriptsDirectory: string): string {
 
 export function ensureDependenciesInstalled(
   options: DependencyBootstrapOptions = {}
-): void {
+): string {
   const scriptsDirectory = options.scriptsDirectory ?? defaultScriptsDirectory;
   const env = options.env ?? process.env;
+  const cacheHome = env.XDG_CACHE_HOME && isAbsolute(env.XDG_CACHE_HOME)
+    ? env.XDG_CACHE_HOME
+    : join(homedir(), ".cache");
+  const cache = join(cacheHome, "pstack-for-codex", "watch-pr");
+  const directory = join(cache, currentInstallKey(scriptsDirectory));
+  const commander = join(directory, "node_modules", "commander");
+  const manifest = join(commander, "package.json");
+  if (existsSync(manifest)) return commander;
+
   const bun = resolveBunExecutable(env);
-  const nodeModulesDirectory = join(scriptsDirectory, "node_modules");
-  const commanderPackagePath = join(
-    nodeModulesDirectory,
-    "commander",
-    "package.json"
-  );
-  const installKeyPath = join(
-    nodeModulesDirectory,
-    ".poteto-mode-tools-install-key"
-  );
-  const installKey = currentInstallKey(scriptsDirectory);
-  if (
-    existsSync(commanderPackagePath) &&
-    existsSync(installKeyPath) &&
-    readFileSync(installKeyPath, "utf8").trim() === installKey
-  ) {
-    return;
+  mkdirSync(cache, { recursive: true, mode: 0o700 });
+  const staging = mkdtempSync(join(cache, "install-"));
+  try {
+    for (const file of ["package.json", "bun.lock"]) {
+      copyFileSync(join(scriptsDirectory, file), join(staging, file));
+    }
+    execFileSync(bun, ["install", "--production", "--frozen-lockfile", "--ignore-scripts"], {
+      cwd: staging,
+      env,
+      stdio: ["ignore", "ignore", "inherit"],
+    });
+    if (!existsSync(join(staging, "node_modules", "commander", "package.json"))) {
+      throw new Error("Bun completed without installing commander");
+    }
+    try {
+      renameSync(staging, directory);
+    } catch (error) {
+      if (!existsSync(manifest)) throw error;
+    }
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
   }
-
-  const result = runBun(bun, ["install", "--frozen-lockfile"], {
-    cwd: scriptsDirectory,
-    env,
-    stdio: "pipe",
-  });
-  if (result.status !== 0) {
-    process.stdout.write(result.stdout);
-    process.stderr.write(result.stderr);
-    throw new Error(
-      `bun install --frozen-lockfile exited with status ${result.status ?? "unavailable"}`
-    );
-  }
-  if (!existsSync(commanderPackagePath)) {
-    throw new Error(
-      "bun install --frozen-lockfile completed without installing commander"
-    );
-  }
-
-  writeFileSync(installKeyPath, `${installKey}\n`);
-
-  const restarted = runBun(bun, process.argv.slice(1), {
-    cwd: process.cwd(),
-    env,
-    stdio: "inherit",
-  });
-  process.exit(restarted.status ?? 1);
+  return commander;
 }

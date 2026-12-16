@@ -10,8 +10,10 @@ export const DEFAULT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const DISABLE_PHRASE = "disable $poteto-mode";
 export const CLEANUP_CONCURRENCY = 16;
 
-const ACTIVATION = /^\s*\$(?:pstack-for-codex:)?poteto-mode(?:\s|$)/u;
+const ACTIVATION = /^\s*(?:\$(?:pstack-for-codex:)?poteto-mode|\/(?:po|poteto-mode))(?:\s|$)/u;
 const LINKED_ACTIVATION = /^\s*\[\$(?:pstack-for-codex:)?poteto-mode\]\((\/[^()\\\x00-\x1f]+\/skills\/poteto-mode\/SKILL\.md)\)(?:\s|$)/u;
+const MODE_SKILL = fileURLToPath(new URL("../../skills/poteto-mode/SKILL.md", import.meta.url));
+const MODE_CONTEXT = `Read and apply $poteto-mode from ${MODE_SKILL}. Stay within the current user request.`;
 const DISABLE = /^\s*disable \$poteto-mode[.!]?\s*$/iu;
 const MAX_SESSION_ID_LENGTH = 512;
 
@@ -158,6 +160,30 @@ export async function readActiveState({ pluginData, sessionId, cwd, now = Date.n
   return state;
 }
 
+export async function readVerifiedSession({ pluginData, sessionId, cwd, now = Date.now(), ttlMs = DEFAULT_TTL_MS }) {
+  const targets = statePaths(pluginData, sessionId);
+  const fingerprint = projectFingerprint(cwd);
+  if (!targets || !fingerprint) return { status: "current-turn-only", reason: "stable-session-context-unavailable" };
+  const state = await readActiveState({ pluginData, sessionId, cwd, now, ttlMs });
+  if (!state) return { status: "current-turn-only", reason: "inactive-or-invalid-state" };
+  let receipt;
+  try {
+    receipt = JSON.parse(await fs.readFile(targets.receipt, "utf8"));
+  } catch {
+    return { status: "current-turn-only", reason: "trusted-hook-receipt-missing" };
+  }
+  const timestamp = Date.parse(receipt?.lastHookAt ?? "");
+  if (
+    receipt?.schema !== STATE_SCHEMA ||
+    receipt?.projectFingerprint !== fingerprint ||
+    !Number.isFinite(timestamp) ||
+    now - timestamp > ttlMs
+  ) {
+    return { status: "current-turn-only", reason: "trusted-hook-receipt-invalid" };
+  }
+  return { state, status: "active", reason: "trusted-hook-receipt-present", lastHookAt: receipt.lastHookAt };
+}
+
 function stateValue(fingerprint, now, createdAt) {
   const timestamp = new Date(now).toISOString();
   return {
@@ -189,7 +215,7 @@ export async function handleHook(input, options = {}) {
   const event = input?.hook_event_name;
   if (event === "SessionEnd") {
     await collectExpired(pluginData, now, ttlMs);
-    const current = await readActiveState({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
+    const { state: current } = await readVerifiedSession({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
     if (current) {
       await writeStateAndReceipt(
         targets,
@@ -201,7 +227,7 @@ export async function handleHook(input, options = {}) {
   }
   if (event === "SessionStart") {
     if (!["resume", "compact"].includes(input?.source)) return null;
-    const current = await readActiveState({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
+    const { state: current } = await readVerifiedSession({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
     if (!current) return null;
     await writeStateAndReceipt(
       targets,
@@ -211,7 +237,7 @@ export async function handleHook(input, options = {}) {
     return {
       hookSpecificOutput: {
         hookEventName: "SessionStart",
-        additionalContext: "Poteto Mode remains active for this resumed or compacted session. Apply the $poteto-mode skill. Do not infer authority beyond the user request.",
+        additionalContext: `Poteto sticky receipt: Poteto Mode remains active for this resumed or compacted session. ${MODE_CONTEXT}`,
       },
     };
   }
@@ -220,11 +246,16 @@ export async function handleHook(input, options = {}) {
   const action = classifyPrompt(input.prompt);
   if (action === "disable") {
     await removeStateAndReceipt(targets);
-    return null;
+    return {
+      hookSpecificOutput: {
+        hookEventName: "UserPromptSubmit",
+        additionalContext: "Poteto Mode disabled. Ignore earlier activation receipts until a new explicit invocation.",
+      },
+    };
   }
   if (action === "activate") {
     await collectExpired(pluginData, now, ttlMs);
-    const current = await readActiveState({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
+    const { state: current } = await readVerifiedSession({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
     await writeStateAndReceipt(
       targets,
       stateValue(fingerprint, now, current?.createdAt),
@@ -233,12 +264,12 @@ export async function handleHook(input, options = {}) {
     return {
       hookSpecificOutput: {
         hookEventName: "UserPromptSubmit",
-        additionalContext: "Poteto sticky receipt: trusted session hook persisted this mode. The skill supplies the activation-turn behavior.",
+        additionalContext: `Poteto sticky receipt: trusted session hook persisted this mode. ${MODE_CONTEXT}`,
       },
     };
   }
 
-  const current = await readActiveState({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
+  const { state: current } = await readVerifiedSession({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
   if (!current) return null;
   await writeStateAndReceipt(
     targets,
@@ -248,7 +279,7 @@ export async function handleHook(input, options = {}) {
   return {
     hookSpecificOutput: {
       hookEventName: "UserPromptSubmit",
-      additionalContext: "Poteto Mode is active for this session. Apply the $poteto-mode skill for this turn. Do not infer authority beyond the user request.",
+      additionalContext: `Poteto sticky receipt: Poteto Mode is active for this session. ${MODE_CONTEXT}`,
     },
   };
 }

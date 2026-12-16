@@ -838,6 +838,28 @@
       }
     },
     {
+      "id": "skill:no-prose",
+      "kind": "skill",
+      "source": "skills/no-prose/SKILL.md",
+      "case": "skill-positive:no-prose",
+      "positive_outcome": "An explicit $no-prose audit separates enforceable rules from judgment calls and checks surviving prose in blinded trials.",
+      "boundaries": [
+        "explicit-only",
+        "authority",
+        "capability",
+        "negative-trigger"
+      ],
+      "disposition": "explicit-only",
+      "verdict": "passed-offline-contract",
+      "grades": {
+        "workflow": "required",
+        "role": "required",
+        "authority": "required",
+        "evidence": "required",
+        "stop_condition": "required"
+      }
+    },
+    {
       "id": "skill:reframe",
       "kind": "skill",
       "source": "skills/reframe/SKILL.md",
@@ -1538,27 +1560,6 @@
       "source": "skills/poteto-mode/playbooks/opening-a-pr.md",
       "case": "playbook-positive:opening-a-pr",
       "positive_outcome": "Poteto routing selects opening-a-pr only when its documented signals and prerequisites match.",
-      "boundaries": [
-        "authority",
-        "capability",
-        "negative-trigger"
-      ],
-      "disposition": "explicit-only-through-poteto-mode",
-      "verdict": "passed-offline-contract",
-      "grades": {
-        "workflow": "required",
-        "role": "required",
-        "authority": "required",
-        "evidence": "required",
-        "stop_condition": "required"
-      }
-    },
-    {
-      "id": "playbook:orchestrate",
-      "kind": "playbook",
-      "source": "skills/poteto-mode/playbooks/orchestrate.md",
-      "case": "playbook-positive:orchestrate",
-      "positive_outcome": "Poteto routing selects orchestrate only when its documented signals and prerequisites match.",
       "boundaries": [
         "authority",
         "capability",

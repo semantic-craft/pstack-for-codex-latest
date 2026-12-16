@@ -1,4 +1,4 @@
-Delegation, lifecycle, isolation, history, and capability fallbacks follow `../references/codex-agent-runtime.md`.
+Runtime contract: `../references/codex-agent-runtime.md`.
 
 ### Autopilot-stack
 

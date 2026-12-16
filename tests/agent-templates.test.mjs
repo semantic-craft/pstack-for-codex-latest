@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import test from "node:test";
@@ -7,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { installAgents, scanAgentNames } from "../skills/setup-pstack/scripts/manage-agents.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const setup = path.join(root, "skills/setup-pstack/scripts/manage-agents.mjs");
 
 async function fixture(t) {
   const temporary = await fs.mkdtemp(path.join(process.env.TMPDIR ?? "/tmp", "pstack-agents-"));
@@ -17,6 +19,106 @@ async function fixture(t) {
   await fs.mkdir(userHome, { recursive: true });
   return { projectRoot, userHome };
 }
+
+test("setup resolves the same saved workflow choices for subsequent sessions", async (t) => {
+  const { projectRoot, userHome } = await fixture(t);
+  const model = "codex-model-a";
+  const workflow = {
+    budget: "medium",
+    roles: {
+      "bug-fix": model,
+      "swarm workers": model,
+      "arena runners": ["inherit-parent", { model: "codex-model-b", reasoning_effort: "medium" }],
+      "arena cross-judge pool": ["auto", "codex-model-b"],
+    },
+  };
+  const args = { pluginRoot: root, projectRoot, userHome };
+  await installAgents({
+    ...args,
+    workflowProfile: workflow,
+    profile: { "pstack-poteto-agent": { model, reasoning_effort: "high" } },
+    observableModels: [
+      { slug: model, reasoning_efforts: ["low", "high"] },
+      { slug: "codex-model-b", reasoning_efforts: ["medium", "xhigh"] },
+    ],
+  });
+  await installAgents(args);
+
+  const result = JSON.parse(execFileSync(process.execPath, [
+    setup, "models", "--project-root", projectRoot, "--user-home", userHome,
+  ], { encoding: "utf8" }));
+  assert.equal(result.scope, "project");
+  assert.equal(result.budget, "medium");
+  assert.deepEqual(result.roles["bug-fix"], { model, reasoning_effort: "high" });
+  assert.deepEqual(result.roles["swarm workers"], { model, reasoning_effort: "low" });
+  assert.deepEqual(result.roles["arena runners"], [null, { model: "codex-model-b", reasoning_effort: "medium" }]);
+  assert.deepEqual(result.roles["arena cross-judge pool"], [null, { model: "codex-model-b", reasoning_effort: "medium" }]);
+  const saved = await fs.readFile(path.join(projectRoot, ".codex/agents/pstack-poteto-agent.toml"), "utf8");
+  assert.match(saved, /^model = "codex-model-a"$/m);
+});
+
+test("workflow setup retains unavailable requests as unverified and refuses an unsupported update", async (t) => {
+  const { projectRoot, userHome } = await fixture(t);
+  const args = { pluginRoot: root, projectRoot, userHome, scope: "user" };
+  const workflowProfile = { budget: "small", roles: { "interrogate reviewers": ["pending-model", "auto"] } };
+  await installAgents({ ...args, workflowProfile });
+  const config = path.join(userHome, ".codex/pstack-for-codex-agent-receipt.json");
+  const before = await fs.readFile(config, "utf8");
+  const query = JSON.parse(execFileSync(process.execPath, [
+    setup, "models", "--project-root", projectRoot, "--user-home", userHome,
+  ], { encoding: "utf8" }));
+  assert.equal(query.scope, "user");
+  assert.deepEqual(query.roles["interrogate reviewers"], [null, null]);
+  assert.deepEqual(query.unverified, ["interrogate reviewers"]);
+  await assert.rejects(installAgents({ ...args, workflowProfile, observableModels: [
+    { slug: "another-model", reasoning_efforts: ["low"] },
+  ] }), /pending-model.*observable model list/);
+  assert.equal(await fs.readFile(config, "utf8"), before);
+});
+
+test("workflow settings follow the active Codex home for both installation and dispatch", async (t) => {
+  const { projectRoot, userHome } = await fixture(t);
+  const codexHome = path.join(userHome, "session-config");
+  const file = path.join(projectRoot, "choices.json");
+  await fs.writeFile(file, JSON.stringify({ roles: { hillclimb: "inherit-parent" } }));
+  const options = { cwd: projectRoot, encoding: "utf8", env: {
+    ...process.env, HOME: userHome, CODEX_HOME: codexHome,
+  } };
+  execFileSync(process.execPath, [setup, "install", "--scope", "user", "--workflow-profile", file], options);
+  const role = await fs.readFile(path.join(codexHome, "agents/pstack-poteto-agent.toml"), "utf8");
+  assert.match(role, /^name = "pstack-poteto-agent"$/m);
+  const fields = JSON.parse(execFileSync(process.execPath, [setup, "models"], options));
+  assert.equal(fields.scope, "user");
+  assert.deepEqual(fields.roles, { hillclimb: null });
+  assert.deepEqual(fields.requested, { hillclimb: "inherit-parent" });
+});
+
+test("setup lists native Codex models across pages without opening a thread", async (t) => {
+  const { projectRoot, userHome } = await fixture(t);
+  await fs.writeFile(path.join(userHome, "codex"), `#!/usr/bin/env node
+const lines = require("node:readline").createInterface({ input: process.stdin });
+let initialized = false;
+lines.on("line", (line) => {
+  const m = JSON.parse(line);
+  const reply = (result) => console.log(JSON.stringify({ id: m.id, result }));
+  if (m.method === "initialize") return reply({});
+  if (m.method === "initialized") { initialized = true; return; }
+  if (!initialized || m.method !== "model/list") process.exit(9);
+  if (m.params.cursor === "page-two") {
+    return reply({data: [{model: "code-b", supportedReasoningEfforts: [{reasoningEffort:"medium"}]}], nextCursor: null});
+  }
+  reply({data: [{model: "code-a", supportedReasoningEfforts: [{reasoningEffort:"high"}, {reasoningEffort:"low"}]}], nextCursor: "page-two"});
+});
+`, { mode: 0o755 });
+  const result = JSON.parse(execFileSync(process.execPath, [setup, "discover-models"], {
+    cwd: projectRoot, encoding: "utf8",
+    env: { ...process.env, PATH: [userHome, process.env.PATH].join(path.delimiter) },
+  }));
+  assert.deepEqual(result, [
+    { slug: "code-a", reasoning_efforts: ["high", "low"] },
+    { slug: "code-b", reasoning_efforts: ["medium"] },
+  ]);
+});
 
 test("portable prompt assets replace the legacy top-level personas", async () => {
   await assert.rejects(fs.stat(path.join(root, "agents/poteto-agent.md")), { code: "ENOENT" });
@@ -42,6 +144,12 @@ test("project-scoped templates render supported Codex agent TOML", async (t) => 
     assert.match(content, /^developer_instructions = """/m);
     assert.doesNotMatch(content, /\{\{PROMPT\}\}/);
   }
+  const potetoProfile = await fs.readFile(
+    path.join(projectRoot, ".codex/agents/pstack-poteto-agent.toml"),
+    "utf8",
+  );
+  assert.match(potetoProfile, /Spawn fresh by default/);
+  assert.doesNotMatch(potetoProfile, /Use one per parent task/);
   const commentProfile = await fs.readFile(
     path.join(projectRoot, ".codex/agents/pstack-comment-sicko.toml"),
     "utf8",

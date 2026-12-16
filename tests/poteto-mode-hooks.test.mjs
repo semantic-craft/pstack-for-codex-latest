@@ -17,7 +17,6 @@ import {
   removeStateAndReceipt,
   statePaths,
 } from "../hooks/scripts/poteto-mode-state.mjs";
-import { handleSubagentHook } from "../hooks/scripts/poteto-subagent-context.mjs";
 import { hookStatus } from "../scripts/poteto-hook-status.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -30,11 +29,10 @@ async function fixture(t) {
   return { pluginData, load };
 }
 
-test("hook manifest uses current Codex events and exact Poteto matcher", async () => {
+test("hook manifest uses session-scoped Codex lifecycle events without duplicate subagent injection", async () => {
   const manifest = JSON.parse(await fs.readFile(path.join(root, "hooks/hooks.json"), "utf8"));
-  assert.deepEqual(Object.keys(manifest.hooks).sort(), ["SessionEnd", "SessionStart", "SubagentStart", "UserPromptSubmit"]);
+  assert.deepEqual(Object.keys(manifest.hooks).sort(), ["SessionEnd", "SessionStart", "UserPromptSubmit"]);
   assert.equal(manifest.hooks.SessionStart[0].matcher, "resume|compact");
-  assert.equal(manifest.hooks.SubagentStart[0].matcher, "^pstack-poteto-agent$");
   assert.match(manifest.hooks.UserPromptSubmit[0].hooks[0].command, /\$PLUGIN_ROOT/);
   assert.equal("matcher" in manifest.hooks.UserPromptSubmit[0], false);
 });
@@ -122,6 +120,11 @@ test("activation is session isolated and later turns survive resume and compacti
     source: "resume",
   }, { pluginData, now: 4_000 });
   assert.match(resumed.hookSpecificOutput.additionalContext, /active for this resumed/);
+  for (const output of [later, compactContinuation, resumed]) {
+    const context = output.hookSpecificOutput.additionalContext;
+    assert.match(context, /Poteto sticky receipt/);
+    assert.ok(context.includes(path.join(root, "skills/poteto-mode/SKILL.md")));
+  }
 });
 
 test("concurrent activation writes remain atomic and task-local", async (t) => {
@@ -143,16 +146,12 @@ test("concurrent activation writes remain atomic and task-local", async (t) => {
   assert.equal(files.some((name) => name.endsWith(".tmp")), false);
 });
 
-test("explicit opt-out removes this session and its delegate context", async (t) => {
+test("explicit opt-out removes this session's state", async (t) => {
   const { pluginData, load } = await fixture(t);
   await handleHook(await load("activate.json"), { pluginData, now: 1_000 });
-  await handleHook(await load("disable.json"), { pluginData, now: 2_000 });
+  const disabled = await handleHook(await load("disable.json"), { pluginData, now: 2_000 });
+  assert.match(disabled.hookSpecificOutput.additionalContext, /Poteto Mode disabled/);
   assert.equal(await handleHook(await load("later-turn.json"), { pluginData, now: 3_000 }), null);
-  assert.equal(await handleSubagentHook(await load("poteto-subagent.json"), {
-    pluginData,
-    pluginRoot: root,
-    now: 3_000,
-  }), null);
 });
 
 test("opt-out removes authority state before its ancillary receipt and propagates failure", async () => {
@@ -166,16 +165,6 @@ test("opt-out removes authority state before its ancillary receipt and propagate
     failure,
   );
   assert.deepEqual(removed, ["authority.json", "receipt.json"]);
-});
-
-test("only the exact Poteto delegate receives portable context", async (t) => {
-  const { pluginData, load } = await fixture(t);
-  await handleHook(await load("activate.json"), { pluginData, now: 1_000 });
-  const generic = await handleSubagentHook(await load("generic-subagent.json"), { pluginData, pluginRoot: root, now: 2_000 });
-  assert.equal(generic, null);
-  const poteto = await handleSubagentHook(await load("poteto-subagent.json"), { pluginData, pluginRoot: root, now: 2_000 });
-  assert.match(poteto.hookSpecificOutput.additionalContext, /Poteto agent prompt/);
-  assert.match(poteto.hookSpecificOutput.additionalContext, /Do not infer write/);
 });
 
 test("session end is advisory and keeps resumable state", async (t) => {
@@ -321,4 +310,37 @@ test("inactive and malformed hook input produce no output or state", async (t) =
   const elapsedMs = Number(process.hrtime.bigint() - before) / 1e6;
   assert.ok(elapsedMs < 100, `inactive path took ${elapsedMs.toFixed(2)}ms`);
   await assert.rejects(fs.stat(path.join(pluginData, "poteto-mode")), { code: "ENOENT" });
+});
+
+test("submitted Poteto aliases load the skill and keep the next turn active", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  for (const alias of ["/po", "/poteto-mode"]) {
+    const input = { ...await load("activate.json"), session_id: alias, prompt: alias + " 修复这个问题" };
+    const receipt = await handleHook(input, { pluginData });
+    assert.match(receipt?.hookSpecificOutput.additionalContext ?? "", /Poteto sticky receipt/);
+    assert.ok(receipt.hookSpecificOutput.additionalContext.includes(path.join(root, "skills/poteto-mode/SKILL.md")));
+    const followUp = await handleHook({ ...input, prompt: "继续" }, { pluginData });
+    assert.match(followUp.hookSpecificOutput.additionalContext, /active for this session/);
+  }
+  for (const prompt of ["/post", "/po/file", "mention /po", "/poteto-mode-extra", "/plan"]) {
+    assert.equal(classifyPrompt(prompt), "inactive");
+  }
+});
+
+test("only explicit activation can replace a missing receipt", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const input = await load("activate.json");
+  const { receipt } = statePaths(pluginData, input.session_id);
+  await handleHook(input, { pluginData });
+  await fs.rm(receipt);
+  for (const event of [
+    { hook_event_name: "SessionEnd" },
+    { hook_event_name: "SessionStart", source: "resume" },
+    { hook_event_name: "SessionStart", source: "compact" },
+    { hook_event_name: "UserPromptSubmit", prompt: "continue" },
+  ]) {
+    assert.equal(await handleHook({ ...input, ...event }, { pluginData }), null);
+    await assert.rejects(fs.stat(receipt), { code: "ENOENT" });
+  }
+  assert.match((await handleHook(input, { pluginData })).hookSpecificOutput.additionalContext, /sticky receipt/);
 });

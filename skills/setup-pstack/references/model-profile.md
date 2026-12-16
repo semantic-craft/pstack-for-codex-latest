@@ -1,6 +1,6 @@
 # Codex agent model and capability profile
 
-Codex custom agents are standalone TOML files in project `.codex/agents/` or user `~/.codex/agents/`. The TOML `name` field, not the filename, owns identity. Skill `agents/openai.yaml` files provide UI and invocation metadata only.
+Codex custom agents are standalone TOML files in project `.codex/agents/` or the active user Codex home's `agents/` directory (`$CODEX_HOME` or `~/.codex`). The TOML `name` field, not the filename, owns identity. Skill `agents/openai.yaml` files provide UI and invocation metadata only.
 
 ## Role matrix
 
@@ -19,6 +19,8 @@ Custom-agent defaults never prove the served model, effort, effective sandbox, c
 - Missing entitlement or unsupported pair: stop without changing profiles. Do not silently select a substitute.
 
 Panel workflows must report reduced diversity when inheritance or unavailable profiles collapse distinct requested roles onto the same observable model. They must not invent a served-model receipt.
+
+Workflow settings live in the same ownership receipt. The `models` command reads the project workflow settings first, then user settings. A model slug uses the highest advertised effort at or below the role's budget target. Most roles start at `xhigh`; panels and swarm start at `high`. Medium lowers the target by one step and small by two. Explicit pairs stay exact, with `xhigh` as the workflow ceiling. `auto` and `inherit-parent` both omit the override and keep their place in a panel. Unverified choices remain in the saved request with no effective override. Reinstalling without workflow input retains the saved choices.
 
 ## Ownership receipt
 

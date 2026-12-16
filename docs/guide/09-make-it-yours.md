@@ -28,6 +28,8 @@ Two kinds of skill have their own generators. A skill that must drive your app a
 
 Use `$technical-writing` for documentation and `$unslop` for the final prose pass. Use the [authoring-a-skill playbook](../../skills/poteto-mode/playbooks/authoring-a-skill.md) when the change needs a full plan and evaluation.
 
+Use [`$no-prose`](../../skills/no-prose/SKILL.md) to audit existing instructions. It replaces enforceable claims with checks and measures the remaining text in three blinded conditions before pruning.
+
 Use `$correct` when the same mistake has at least two examples. Prefer an architecture, type, lint, test, or tool constraint over a prose reminder. Use `$benchmark-checklist` before you preserve or publish a performance number.
 
 ## Keep provenance separate

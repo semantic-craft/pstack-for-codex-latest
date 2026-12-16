@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { withAppServer } from "../scripts/app-server.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const enabled = process.env.PSTACK_RUN_INSTALLED_SMOKE === "1";
@@ -71,14 +72,15 @@ test("clean Codex profile installs, validates, and tears down the complete plugi
   ]);
   await fs.cp(root, pluginSource, {
     recursive: true,
-    filter: (source) => !source.split(path.sep).some((part) => part === ".git" || part === "node_modules"),
+    filter: (source) => !path.relative(root, source).split(path.sep)
+      .some((part) => [".git", ".worktrees", "node_modules"].includes(part)),
   });
   const sourceManifest = JSON.parse(await fs.readFile(path.join(pluginSource, ".codex-plugin/plugin.json"), "utf8"));
   const pluginId = `${sourceManifest.name}@pstack-for-codex-local`;
 
   const version = codex(["--version"], codexHome, false);
   assert.match(version, /^codex-cli \d+\.\d+\.\d+/);
-  context.diagnostic(`installed smoke Codex: ${version}; runtime skill index: unavailable offline; models: unverified/inherited; live connectors: not exercised`);
+  context.diagnostic(`installed smoke Codex: ${version}; fresh App Server skill and hook discovery; live connectors: not exercised`);
 
   const market = codex(["plugin", "marketplace", "add", pluginSource, "--json"], codexHome);
   assert.equal(market.marketplaceName, "pstack-for-codex-local");
@@ -108,6 +110,19 @@ test("clean Codex profile installs, validates, and tears down the complete plugi
   );
   assert.equal(validation.inventory.capacity.dropped.length, 0);
   assert.equal(records.every((record) => record.metadata.policy.allow_implicit_invocation === false), true);
+  const native = await withAppServer({ projectRoot, codexHome }, async (query) => {
+    const skills = await query("skills/list", { cwds: [projectRoot] });
+    const hooks = await query("hooks/list", { cwds: [projectRoot] });
+    return { skills: skills.data[0], hooks: hooks.data[0].hooks };
+  });
+  assert.deepEqual(native.skills.errors, []);
+  const registered = native.skills.skills.filter((record) => record.pluginId === pluginId);
+  assert.deepEqual(registered.map((record) => record.name).sort(),
+    records.map((record) => `${validation.plugin}:${record.name}`).sort());
+  assert.ok(registered.every((record) => record.enabled));
+  assert.deepEqual(native.hooks.map((hook) => [hook.eventName, hook.trustStatus]).sort(),
+    [["sessionEnd", "untrusted"], ["sessionStart", "untrusted"], ["userPromptSubmit", "untrusted"]]);
+  context.diagnostic(`native inventory: ${registered.length} skills; ${native.hooks.length} untrusted hooks`);
   const representative = JSON.parse(await fs.readFile(path.join(installedRoot, "evals/cases/representative.yaml"), "utf8"));
   assert.deepEqual(
     new Set(representative.cases.map((entry) => entry.category)),
@@ -139,6 +154,9 @@ test("clean Codex profile installs, validates, and tears down the complete plugi
   codex(["plugin", "marketplace", "remove", "pstack-for-codex-local", "--json"], codexHome);
   const after = codex(["plugin", "list", "--available", "--json"], codexHome);
   assert.deepEqual(after, { installed: [], available: [] });
+  const removedIndex = await withAppServer({ projectRoot, codexHome }, (query) =>
+    query("skills/list", { cwds: [projectRoot] }));
+  assert.ok(removedIndex.data[0].skills.every((record) => record.pluginId !== pluginId));
   assert.deepEqual(await filesBelow(path.join(codexHome, "plugins/cache/pstack-for-codex-local")), []);
   assert.equal(await pathExists(path.join(projectRoot, ".codex/pstack-for-codex-agent-receipt.json")), false);
   assert.equal(await pathExists(path.join(userHome, ".codex/pstack-for-codex-agent-receipt.json")), false);

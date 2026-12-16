@@ -120,6 +120,11 @@ test("activation is session isolated and later turns survive resume and compacti
     source: "resume",
   }, { pluginData, now: 4_000 });
   assert.match(resumed.hookSpecificOutput.additionalContext, /active for this resumed/);
+  for (const output of [later, compactContinuation, resumed]) {
+    const context = output.hookSpecificOutput.additionalContext;
+    assert.match(context, /Poteto sticky receipt/);
+    assert.ok(context.includes(path.join(root, "skills/poteto-mode/SKILL.md")));
+  }
 });
 
 test("concurrent activation writes remain atomic and task-local", async (t) => {

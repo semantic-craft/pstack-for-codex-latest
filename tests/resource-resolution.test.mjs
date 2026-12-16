@@ -37,3 +37,13 @@ test("a missing installed resource fails with its owning skill", async (context)
   const report = await validatePlugin(temporary, { probeBun: false });
   assert.match(report.errors.join("\n"), /poteto-mode.*worker\.md/);
 });
+
+test("Poteto Mode keeps engineering instructions out of the initial skill payload", async () => {
+  const directory = path.join(root, "skills/poteto-mode");
+  const entry = await fs.readFile(path.join(directory, "SKILL.md"), "utf8");
+  const guide = await fs.readFile(path.join(directory, "engineering.md"), "utf8");
+  assert.match(entry, /\(engineering\.md\)/);
+  assert.doesNotMatch(entry, /^## (Principles|Playbooks)$/m);
+  assert.match(guide, /^## Principles$/m);
+  assert.match(guide, /^## Playbooks$/m);
+});

@@ -1,4 +1,8 @@
 import { describe, expect, it } from "bun:test";
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { type CliRuntime, main, parseArgs } from "./cli.ts";
 import { fakeReader, passingCheck } from "./fakes.test-helper.ts";
 import { renderJson, renderPretty } from "./render.ts";
@@ -243,4 +247,24 @@ describe("main", () => {
     expect(harness.stdout.join("")).toContain("JSON (NDJSON while polling)");
     expect(reader.calls).toEqual([]);
   });
+});
+
+it("launches watch-pr without adding dependencies to the plugin", () => {
+  const root = mkdtempSync(join(tmpdir(), "pstack-watch-pr-"));
+  const scripts = join(root, "scripts");
+  try {
+    cpSync(join(import.meta.dir, ".."), scripts, {
+      recursive: true,
+      filter: (source) => basename(source) !== "node_modules",
+    });
+    const output = execFileSync(join(scripts, "watch-pr", "watch-pr"), ["--help"], {
+      cwd: root,
+      env: { ...process.env, XDG_CACHE_HOME: join(root, "cache") },
+      encoding: "utf8",
+    });
+    expect(output).toContain("Usage: watch-pr");
+    expect(existsSync(join(scripts, "node_modules"))).toBe(false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

@@ -98,6 +98,9 @@ test("observed grading rejects omissions, leakage, disagreement, false alarms an
     }
     assert.equal(grade(task, record).passed, true);
     const last = record.judgments[1];
+    last.judge = " AB ";
+    assert.throws(() => grade(task, record), /two independent judges/);
+    last.judge = last.order;
     last.criteria.isolation.pass = false;
     assert.equal(grade(task, record).passed, false);
     last.criteria.isolation.pass = true;

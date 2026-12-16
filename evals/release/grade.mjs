@@ -28,10 +28,10 @@ export function grade(task, record) {
   assert.deepEqual(record.expected, task.expected);
   if (record.outcome !== "completed") return { passed: false, failures: [record.outcome ?? "unobserved"] };
   assert.deepEqual(record.judgments.map(row => row.order), ["AB", "BA"]);
-  assert.equal(new Set(record.judgments.map(row => row.judge)).size, 2, "requires two independent judges");
+  assert.ok(record.judgments.every(row => present(row.judge)));
+  assert.equal(new Set(record.judgments.map(row => row.judge.trim())).size, 2, "requires two independent judges");
   const failures = [];
   for (const row of record.judgments) {
-    assert.ok(present(row.judge));
     for (const key of Object.keys(ballot(task, row.order).criteria)) {
       const verdict = row.criteria[key];
       if (verdict?.pass !== true || !present(verdict.evidence)) failures.push(`${row.order}:${key}`);

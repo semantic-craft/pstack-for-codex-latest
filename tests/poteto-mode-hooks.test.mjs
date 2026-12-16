@@ -49,6 +49,11 @@ test("only a leading explicit invocation activates and the disable phrase is exa
   assert.equal(classifyPrompt("poteto mode please"), "inactive");
 });
 
+test("the marketplace starter activates only the intended mode", async () => {
+  const manifest = JSON.parse(await fs.readFile(path.join(root, ".codex-plugin/plugin.json"), "utf8"));
+  assert.deepEqual(manifest.interface.defaultPrompt.map(classifyPrompt), ["activate", "inactive", "inactive"]);
+});
+
 const skillPath = "/Users/baker/.codex/plugins/cache/pstack-for-codex-local/pstack-for-codex/0.2.0/skills/poteto-mode/SKILL.md";
 const linkedInvocation = `[$pstack-for-codex:poteto-mode](${skillPath})`;
 

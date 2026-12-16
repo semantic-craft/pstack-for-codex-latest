@@ -3,7 +3,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 
 export const STATE_SCHEMA = 1;
 export const DEFAULT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -55,6 +57,61 @@ export function statePaths(pluginData, sessionId) {
   };
 }
 
+async function releaseLock(directory, owner) {
+  // Another contender can replace an empty directory, never a nonempty one.
+  try {
+    if (owner) await fs.rmdir(path.join(directory, owner));
+    await fs.rmdir(directory);
+  } catch (error) {
+    if (!["ENOENT", "ENOTEMPTY", "EEXIST"].includes(error.code)) throw error;
+  }
+}
+
+async function recoverLock(lock) {
+  let owners;
+  try {
+    owners = await fs.readdir(lock);
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  if (owners.length === 0) return releaseLock(lock);
+  const [owner] = owners;
+  const pid = /^(\d+)\.[a-f0-9-]{36}$/.exec(owner)?.[1];
+  if (!pid || owners.length !== 1) return;
+  try {
+    process.kill(Number(pid), 0);
+  } catch (error) {
+    if (error.code === "ESRCH") await releaseLock(lock, owner);
+  }
+}
+
+async function withSessionLock(target, operation) {
+  const name = path.basename(target);
+  const lock = path.join(path.dirname(path.dirname(target)), `${name}.lock`);
+  const owner = `${process.pid}.${randomUUID()}`;
+  const staged = `${lock}.${owner}`;
+  // Publish the owner with the lock so a crash never leaves an anonymous lease.
+  await fs.mkdir(path.join(staged, owner), { recursive: true, mode: 0o700 });
+  let acquired = false;
+  try {
+    const deadline = performance.now() + 1_000;
+    while (!acquired) {
+      try {
+        await fs.rename(staged, lock);
+        acquired = true;
+      } catch (error) {
+        if (!["ENOTEMPTY", "EEXIST", "EPERM"].includes(error.code) || performance.now() >= deadline) throw error;
+        await recoverLock(lock);
+        await delay(5);
+      }
+    }
+    return await operation();
+  } finally {
+    await releaseLock(acquired ? lock : staged, owner);
+  }
+}
+
 async function atomicWrite(target, value) {
   await fs.mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
   const temporary = `${target}.${process.pid}.${randomUUID()}.tmp`;
@@ -62,11 +119,26 @@ async function atomicWrite(target, value) {
   await fs.rename(temporary, target);
 }
 
-async function writeStateAndReceipt(targets, state, receipt) {
-  await Promise.all([
-    atomicWrite(targets.state, state),
-    atomicWrite(targets.receipt, receipt),
-  ]);
+async function writeStateAndReceipt(targets, state, receipt, previous) {
+  return withSessionLock(targets.state, async () => {
+    // A continuation cannot restore a session disabled or replaced since its read.
+    if (previous) {
+      const [current, proof] = await Promise.all([readJson(targets.state), readJson(targets.receipt)]);
+      if (
+        !isDeepStrictEqual(current, previous) ||
+        proof?.schema !== STATE_SCHEMA ||
+        proof.projectFingerprint !== previous.projectFingerprint ||
+        proof.lastHookAt !== previous.updatedAt
+      ) return false;
+    }
+    const results = await Promise.allSettled([
+      atomicWrite(targets.state, state),
+      atomicWrite(targets.receipt, receipt),
+    ]);
+    const failure = results.find((result) => result.status === "rejected");
+    if (failure) throw failure.reason;
+    return true;
+  });
 }
 
 async function removeFile(target, fileSystem = fs) {
@@ -78,15 +150,35 @@ async function readJson(target, fileSystem = fs) {
   try {
     source = await fileSystem.readFile(target, "utf8");
   } catch (error) {
-    if (error?.code === "ENOENT") return null;
+    if (error?.code === "ENOENT") return undefined;
     throw error;
   }
   try {
     return JSON.parse(source);
   } catch {
+    return null;
+  }
+}
+
+async function readCurrent(target, field, now, ttlMs, fileSystem = fs) {
+  function expired(value) {
+    const timestamp = Date.parse(value?.[field] ?? "");
+    return value?.schema !== STATE_SCHEMA || !Number.isFinite(timestamp) || now - timestamp > ttlMs;
+  }
+
+  const value = await readJson(target, fileSystem);
+  if (value === undefined || !expired(value)) return value;
+  // Only hashed session names can be republished by a hook.
+  if (!/^[a-f0-9]{64}\.json$/.test(path.basename(target))) {
     await removeFile(target, fileSystem);
     return null;
   }
+  return withSessionLock(target, async () => {
+    const current = await readJson(target, fileSystem);
+    if (current === undefined || !expired(current)) return current;
+    await removeFile(target, fileSystem);
+    return null;
+  });
 }
 
 async function runBounded(items, concurrency, operation) {
@@ -125,11 +217,8 @@ export async function collectExpired(
     const candidates = entries.filter((entry) => entry.isFile() && entry.name.endsWith(".json"));
     await runBounded(candidates, concurrency, async (entry) => {
       const target = path.join(directory, entry.name);
-      const value = await readJson(target, fileSystem);
-      const timestamp = Date.parse(value?.updatedAt ?? value?.lastHookAt ?? "");
-      if (value?.schema !== STATE_SCHEMA || !Number.isFinite(timestamp) || now - timestamp > ttlMs) {
-        await removeFile(target, fileSystem);
-      }
+      const field = path.basename(directory) === "sessions" ? "updatedAt" : "lastHookAt";
+      await readCurrent(target, field, now, ttlMs, fileSystem);
     });
   }
 }
@@ -143,21 +232,8 @@ export async function readActiveState({ pluginData, sessionId, cwd, now = Date.n
   const targets = statePaths(pluginData, sessionId);
   const fingerprint = projectFingerprint(cwd);
   if (!targets || !fingerprint) return null;
-  const state = await readJson(targets.state);
-  const updated = Date.parse(state?.updatedAt ?? "");
-  if (
-    state?.schema !== STATE_SCHEMA ||
-    state?.active !== true ||
-    state?.projectFingerprint !== fingerprint ||
-    !Number.isFinite(updated) ||
-    now - updated > ttlMs
-  ) {
-    if (state && (state.schema !== STATE_SCHEMA || !Number.isFinite(updated) || now - updated > ttlMs)) {
-      await removeFile(targets.state);
-    }
-    return null;
-  }
-  return state;
+  const state = await readCurrent(targets.state, "updatedAt", now, ttlMs);
+  return state?.active === true && state.projectFingerprint === fingerprint ? state : null;
 }
 
 export async function readVerifiedSession({ pluginData, sessionId, cwd, now = Date.now(), ttlMs = DEFAULT_TTL_MS }) {
@@ -214,39 +290,11 @@ export async function handleHook(input, options = {}) {
   if (!targets || !fingerprint) return null;
 
   const event = input?.hook_event_name;
-  if (event === "SessionEnd") {
-    await collectExpired(pluginData, now, ttlMs);
-    const { state: current } = await readVerifiedSession({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
-    if (current) {
-      await writeStateAndReceipt(
-        targets,
-        stateValue(fingerprint, now, current.createdAt),
-        receiptValue(fingerprint, event, now),
-      );
-    }
-    return null;
-  }
-  if (event === "SessionStart") {
-    if (!["resume", "compact"].includes(input?.source)) return null;
-    const { state: current } = await readVerifiedSession({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
-    if (!current) return null;
-    await writeStateAndReceipt(
-      targets,
-      stateValue(fingerprint, now, current.createdAt),
-      receiptValue(fingerprint, event, now),
-    );
-    return {
-      hookSpecificOutput: {
-        hookEventName: "SessionStart",
-        additionalContext: `Poteto sticky receipt: Poteto Mode remains active for this resumed or compacted session. ${MODE_CONTEXT}`,
-      },
-    };
-  }
-  if (event !== "UserPromptSubmit") return null;
-
-  const action = classifyPrompt(input.prompt);
+  if (!["SessionEnd", "SessionStart", "UserPromptSubmit"].includes(event)) return null;
+  if (event === "SessionStart" && !["resume", "compact"].includes(input?.source)) return null;
+  const action = event === "UserPromptSubmit" ? classifyPrompt(input.prompt) : "inactive";
   if (action === "disable") {
-    await removeStateAndReceipt(targets);
+    await withSessionLock(targets.state, () => removeStateAndReceipt(targets));
     return {
       hookSpecificOutput: {
         hookEventName: "UserPromptSubmit",
@@ -254,33 +302,25 @@ export async function handleHook(input, options = {}) {
       },
     };
   }
-  if (action === "activate") {
-    await collectExpired(pluginData, now, ttlMs);
-    const { state: current } = await readVerifiedSession({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
-    await writeStateAndReceipt(
-      targets,
-      stateValue(fingerprint, now, current?.createdAt),
-      receiptValue(fingerprint, event, now),
-    );
-    return {
-      hookSpecificOutput: {
-        hookEventName: "UserPromptSubmit",
-        additionalContext: `Poteto sticky receipt: trusted session hook persisted this mode. ${MODE_CONTEXT}`,
-      },
-    };
-  }
-
+  const activate = action === "activate";
+  if (activate || event === "SessionEnd") await collectExpired(pluginData, now, ttlMs);
   const { state: current } = await readVerifiedSession({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
-  if (!current) return null;
-  await writeStateAndReceipt(
+  if (!current && !activate) return null;
+  const written = await writeStateAndReceipt(
     targets,
-    stateValue(fingerprint, now, current.createdAt),
+    stateValue(fingerprint, now, current?.createdAt),
     receiptValue(fingerprint, event, now),
+    activate ? undefined : current,
   );
+  if (!written || event === "SessionEnd") return null;
+
+  let message = "Poteto Mode is active for this session.";
+  if (event === "SessionStart") message = "Poteto Mode remains active for this resumed or compacted session.";
+  if (activate) message = "trusted session hook persisted this mode.";
   return {
     hookSpecificOutput: {
-      hookEventName: "UserPromptSubmit",
-      additionalContext: `Poteto sticky receipt: Poteto Mode is active for this session. ${MODE_CONTEXT}`,
+      hookEventName: event,
+      additionalContext: `Poteto sticky receipt: ${message} ${MODE_CONTEXT}`,
     },
   };
 }

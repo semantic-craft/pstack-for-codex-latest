@@ -42,13 +42,18 @@ def main():
     print(f"Janus: {REPO} {ref} {sha}", flush=True)
     if args.publish:
         publish(sha, "pending")
-    result = subprocess.run([
-        "ssh", "-aT", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "janus",
-        "python3 -c " + shlex.quote(runner),
-    ], input=archive)
+    try:
+        result = subprocess.run([
+            "ssh", "-aT", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "janus",
+            "python3 -c " + shlex.quote(runner),
+        ], input=archive, timeout=960)
+        exit_code = result.returncode
+    except (OSError, subprocess.TimeoutExpired) as error:
+        print(f"Janus dispatch failed: {error}", file=sys.stderr)
+        exit_code = 1
     if args.publish:
-        publish(sha, "success" if result.returncode == 0 else "failure")
-    return result.returncode
+        publish(sha, "success" if exit_code == 0 else "failure")
+    return exit_code
 
 
 if __name__ == "__main__":

@@ -160,6 +160,30 @@ export async function readActiveState({ pluginData, sessionId, cwd, now = Date.n
   return state;
 }
 
+export async function readVerifiedSession({ pluginData, sessionId, cwd, now = Date.now(), ttlMs = DEFAULT_TTL_MS }) {
+  const targets = statePaths(pluginData, sessionId);
+  const fingerprint = projectFingerprint(cwd);
+  if (!targets || !fingerprint) return { status: "current-turn-only", reason: "stable-session-context-unavailable" };
+  const state = await readActiveState({ pluginData, sessionId, cwd, now, ttlMs });
+  if (!state) return { status: "current-turn-only", reason: "inactive-or-invalid-state" };
+  let receipt;
+  try {
+    receipt = JSON.parse(await fs.readFile(targets.receipt, "utf8"));
+  } catch {
+    return { status: "current-turn-only", reason: "trusted-hook-receipt-missing" };
+  }
+  const timestamp = Date.parse(receipt?.lastHookAt ?? "");
+  if (
+    receipt?.schema !== STATE_SCHEMA ||
+    receipt?.projectFingerprint !== fingerprint ||
+    !Number.isFinite(timestamp) ||
+    now - timestamp > ttlMs
+  ) {
+    return { status: "current-turn-only", reason: "trusted-hook-receipt-invalid" };
+  }
+  return { state, status: "active", reason: "trusted-hook-receipt-present", lastHookAt: receipt.lastHookAt };
+}
+
 function stateValue(fingerprint, now, createdAt) {
   const timestamp = new Date(now).toISOString();
   return {
@@ -191,7 +215,7 @@ export async function handleHook(input, options = {}) {
   const event = input?.hook_event_name;
   if (event === "SessionEnd") {
     await collectExpired(pluginData, now, ttlMs);
-    const current = await readActiveState({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
+    const { state: current } = await readVerifiedSession({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
     if (current) {
       await writeStateAndReceipt(
         targets,
@@ -203,7 +227,7 @@ export async function handleHook(input, options = {}) {
   }
   if (event === "SessionStart") {
     if (!["resume", "compact"].includes(input?.source)) return null;
-    const current = await readActiveState({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
+    const { state: current } = await readVerifiedSession({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
     if (!current) return null;
     await writeStateAndReceipt(
       targets,
@@ -231,7 +255,7 @@ export async function handleHook(input, options = {}) {
   }
   if (action === "activate") {
     await collectExpired(pluginData, now, ttlMs);
-    const current = await readActiveState({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
+    const { state: current } = await readVerifiedSession({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
     await writeStateAndReceipt(
       targets,
       stateValue(fingerprint, now, current?.createdAt),
@@ -245,7 +269,7 @@ export async function handleHook(input, options = {}) {
     };
   }
 
-  const current = await readActiveState({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
+  const { state: current } = await readVerifiedSession({ pluginData, sessionId: input.session_id, cwd: input.cwd, now, ttlMs });
   if (!current) return null;
   await writeStateAndReceipt(
     targets,

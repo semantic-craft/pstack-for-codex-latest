@@ -305,3 +305,18 @@ test("inactive and malformed hook input produce no output or state", async (t) =
   assert.ok(elapsedMs < 100, `inactive path took ${elapsedMs.toFixed(2)}ms`);
   await assert.rejects(fs.stat(path.join(pluginData, "poteto-mode")), { code: "ENOENT" });
 });
+
+test("submitted Poteto aliases load the skill and keep the next turn active", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  for (const alias of ["/po", "/poteto-mode"]) {
+    const input = { ...await load("activate.json"), session_id: alias, prompt: alias + " 修复这个问题" };
+    const receipt = await handleHook(input, { pluginData });
+    assert.match(receipt?.hookSpecificOutput.additionalContext ?? "", /Poteto sticky receipt/);
+    assert.ok(receipt.hookSpecificOutput.additionalContext.includes(path.join(root, "skills/poteto-mode/SKILL.md")));
+    const followUp = await handleHook({ ...input, prompt: "继续" }, { pluginData });
+    assert.match(followUp.hookSpecificOutput.additionalContext, /active for this session/);
+  }
+  for (const prompt of ["/post", "/po/file", "mention /po", "/poteto-mode-extra", "/plan"]) {
+    assert.equal(classifyPrompt(prompt), "inactive");
+  }
+});

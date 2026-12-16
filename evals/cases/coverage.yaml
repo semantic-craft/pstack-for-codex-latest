@@ -838,6 +838,28 @@
       }
     },
     {
+      "id": "skill:no-prose",
+      "kind": "skill",
+      "source": "skills/no-prose/SKILL.md",
+      "case": "skill-positive:no-prose",
+      "positive_outcome": "An explicit $no-prose audit separates enforceable rules from judgment calls and checks surviving prose in blinded trials.",
+      "boundaries": [
+        "explicit-only",
+        "authority",
+        "capability",
+        "negative-trigger"
+      ],
+      "disposition": "explicit-only",
+      "verdict": "passed-offline-contract",
+      "grades": {
+        "workflow": "required",
+        "role": "required",
+        "authority": "required",
+        "evidence": "required",
+        "stop_condition": "required"
+      }
+    },
+    {
       "id": "skill:reframe",
       "kind": "skill",
       "source": "skills/reframe/SKILL.md",

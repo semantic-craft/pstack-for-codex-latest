@@ -1,0 +1,8 @@
+interface:
+  display_name: "No Prose"
+  short_description: "Audit agent instructions and prune prose with blinded trials."
+  default_prompt: "Use $no-prose to audit agent instructions in this repository."
+policy:
+  products:
+    - CODEX
+  allow_implicit_invocation: false

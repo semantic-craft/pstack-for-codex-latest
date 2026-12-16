@@ -4,6 +4,9 @@ Replace the placeholders with real paths, skills, and finish checks.
 
 ## Understand
 
+- `$reframe <what you are building, in your own words>`
+- `$no-prose <dir or repo>` audits agent instructions, encodes enforceable rules and prunes text by blinded ablation.
+
 - `$poteto-mode read <thread>. restate the underlying issue in your own words, in plain english.`
 - `$in-your-own-words <long or messy ask>`
 - `$sharpen <the prompt you're about to send>`

@@ -1,6 +1,6 @@
 # pstack for Codex
 
-`pstack-for-codex` is a Codex-native derivative of [pstack](https://github.com/cursor/plugins/tree/main/pstack). It packages deliberate engineering workflows as 60 explicit-only skills and 22 Poteto Mode playbooks.
+`pstack-for-codex` is a Codex-native derivative of [pstack](https://github.com/cursor/plugins/tree/main/pstack). It packages deliberate engineering workflows as 61 explicit-only skills and 22 Poteto Mode playbooks.
 
 Use `$poteto-mode` for a substantial engineering task. It selects a playbook, records the work as verifiable steps, and invokes narrower skills when the steps need them. The parent task keeps authority for integration, external writes, commits, pushes, and the final result.
 
@@ -21,7 +21,7 @@ codex plugin list --json
 
 The installed release check uses a fresh Codex App Server to verify that the complete plugin catalog is available before running a task. Start a new task after installation to load the updated catalog.
 
-All 60 skills require explicit invocation. Codex stores their full identities under the `pstack-for-codex` namespace. In a prompt, invoke a skill with its registered `$name`:
+All 61 skills require explicit invocation. Codex stores their full identities under the `pstack-for-codex` namespace. In a prompt, invoke a skill with its registered `$name`:
 
 ```text
 $poteto-mode add a --json flag to this command. Keep text output byte-identical. Verify both modes.
@@ -133,6 +133,8 @@ codex plugin marketplace remove pstack-for-codex-local
 Plugin removal does not delete project or user files created by `$setup-pstack` or `$setup-benny`. Use those skills to inspect receipts and remove only unchanged, owned files. Benny configuration and mutable state survive uninstall unless the user separately authorizes a purge.
 
 ## Origin and maintenance
+
+Version 0.6.0 tracks pstack 0.15.51. Use [$no-prose](skills/no-prose/SKILL.md) to audit agent instructions. The Eval playbook now includes negative controls, repeated trials and order swaps.
 
 The pstack 0.15.49 refresh adds `$reframe` and Lean 4 proof charts to `$statechart`. It also updates the design, reflection, writing, and worker guidance for Codex.
 

@@ -66,6 +66,7 @@ The default answer is `$poteto-mode`, which runs most of the others when its ste
 | Pick a model for each role and a reasoning budget | [`$setup-pstack`](../setup-pstack/SKILL.md) |
 | Turn their own working habits into a personal mode skill | [`$automate-me`](../automate-me/SKILL.md) |
 | Turn what a finished task taught into skill edits | [`$reflect`](../reflect/SKILL.md) |
+| Audit agent instructions and prune prose with blinded trials | [`$no-prose`](../no-prose/SKILL.md) |
 | Stop agents from repeating the same mistakes in this repo | [`$correct`](../correct/SKILL.md) |
 | Build a local page whose buttons send authenticated JSON to a webhook service | [`$make-bot-ui`](../make-bot-ui/SKILL.md) |
 | Find their way around pstack | `$poteto-help` |

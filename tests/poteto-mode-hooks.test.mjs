@@ -349,3 +349,17 @@ test("only explicit activation can replace a missing receipt", async (t) => {
   }
   assert.match((await handleHook(input, { pluginData })).hookSpecificOutput.additionalContext, /sticky receipt/);
 });
+
+test("a stale receipt cannot attest a newer state after a partial write", async (t) => {
+  const { pluginData, load } = await fixture(t);
+  const input = await load("activate.json");
+  const { receipt } = statePaths(pluginData, input.session_id);
+  await handleHook(input, { pluginData, now: 1000 });
+  const old = await fs.readFile(receipt);
+  await handleHook(input, { pluginData, now: 2000 });
+  await fs.writeFile(receipt, old);
+  const options = { pluginData, now: 3000 };
+  assert.equal(await handleHook({ ...input, prompt: "continue" }, options), null);
+  assert.equal(await handleHook({ ...input, hook_event_name: "SessionStart", source: "resume" }, options), null);
+  assert.ok(await handleHook(input, options));
+});

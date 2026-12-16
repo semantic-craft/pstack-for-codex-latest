@@ -176,6 +176,7 @@ export async function readVerifiedSession({ pluginData, sessionId, cwd, now = Da
   if (
     receipt?.schema !== STATE_SCHEMA ||
     receipt?.projectFingerprint !== fingerprint ||
+    receipt?.lastHookAt !== state.updatedAt ||
     !Number.isFinite(timestamp) ||
     now - timestamp > ttlMs
   ) {

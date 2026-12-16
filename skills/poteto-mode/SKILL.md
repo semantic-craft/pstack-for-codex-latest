@@ -13,7 +13,7 @@ Activate explicitly at the start of a prompt with `$poteto-mode`, `$pstack-for-c
 
 On activation, a trusted bundled hook prints a `Poteto sticky receipt` line and persists session-scoped activation across later turns, resume, and compaction. Without a valid receipt, apply this skill for the current turn only and note that cross-turn sticky mode is inactive.
 
-On resume or compaction, check the current request, workspace and revision against the last verified step. Recheck stale evidence before continuing. The receipt carries style only.
+On resume or compaction, check the current request, workspace and revision against the last verified step. Recheck stale evidence before continuing. If asked how to verify, give reproducible actions and expected observations at the real interface. Respect revoked permissions. The receipt carries style only.
 
 ## Choose the scope
 

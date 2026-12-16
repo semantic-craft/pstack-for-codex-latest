@@ -5,64 +5,35 @@ description: "Spawn N parallel candidates at the same task, pick a base, graft t
 
 # Arena
 
-Delegation and optional capabilities follow `../poteto-mode/references/codex-agent-runtime.md`.
-
-Fan out N parallel attempts at the same task. Read every candidate end to end. Pick the strongest as the base. Graft the best ideas from the others into it. Verify the synthesized result.
-
-## Start
-
-Open a todolist with one entry per phase before launching anything. The arena runs autonomously and the list keeps phases from silently disappearing.
-
-1. Frame
-2. Fan out
-3. Cross-judge
-4. Pick
-5. Graft
-6. Verify
+Follow [the runtime contract](../poteto-mode/references/codex-agent-runtime.md). Open a todo for each phase before launch.
 
 ## Phase A: Frame
 
-The N candidates will receive the same prompt, so the prompt is the contract. Get it right before spawning anything.
-
-1. State the artifact each candidate is producing.
-2. Derive the rubric. State what success looks like for *this* task, then turn it into 3-6 concrete gradeable criteria. Concrete: `Adds a --dry-run flag that skips writes`. Vague: `code is correct`. The rubric is the picker's tool in Phase D; candidates only see the task.
-3. Pick the runners. Use `arena runners` from the installed pstack model profiles when present. Otherwise default to one each on the configured judgment profile, the configured instruction-following profile, the configured fast profile, an entitled alternate-family judgment profile. If a requested profile or pair is unavailable, run that seat on another validated profile of the same family or drop the seat, and say so. If dropped seats leave fewer than two runners, add runners until there are two, or one when the configured list has one entry. Run each added runner on a remaining runner's profile, or on the inherited parent pair when none remain, and say so. Spawn more when the arena covers multiple design directions. Same model N times when the work is generation-bound rather than judgment-sensitive.
-4. Assign output paths. Each candidate writes to its own location (a git worktree where possible, otherwise `/tmp/arena-<slug>/candidate-<n>/`). N candidates writing to the same path is shared mutable state and fails the **separate-before-serializing-shared-state** principle skill test.
+1. Freeze the task, artifact, common inputs and base SHA.
+2. Define 3 to 6 gradeable criteria. Keep the rubric with the parent until judging.
+3. Use the ordered `arena runners` seats. Without a list, use the requested count or two generic runners. Prefer distinct validated models when authorized. Repeat an inherited model for independent attempts if necessary and report reduced diversity. Preserve an explicit single seat as a single attempt.
+4. Give each runner a separate output. Apply [blind isolation](../poteto-mode/references/blind-runs.md) for blinded comparisons.
 
 ## Phase B: Fan out
 
-Spawn all N subagents in one message with concurrent dispatch after isolation, each with the task, the path to the shared grounding, its own output path, and instructions to produce both the artifact and a short rationale.
-
-The rationale is mandatory. Without it, the parent cannot tell whether a candidate's structure is principled or accidental, which makes Phase E grafting unreliable. Each rationale names the alternatives the candidate considered and what it rejected.
-
-If a candidate fails to produce output, proceed with N-1 and note the dropout in the synthesis record.
+Dispatch fresh generic agents with `fork_turns: "none"` up to available capacity. Give each the same task, its own input and output paths, and a request for a short design note covering alternatives. Keep notes separate from artifacts. Record dropouts. With fewer than two outputs, report the gap and skip comparative claims.
 
 ## Phase C: Cross-judge
 
-After all Phase B candidates complete, take judge choices from the `arena cross-judge pool` in the runtime model settings, or the available judgment profiles if the pool is unset. Preserve pool order within each preference. Prefer a verified different provider. When Codex offers only one provider, use a verified different model and report the review as independent across models only. Skip inherited-parent entries and the parent's model. If the parent identity is unavailable, use a verified explicit seat only and report that model independence is unverified. If there is no eligible seat, record that the parent judged alone.
+Freeze the outputs and run objective checks. Remove identity, timing and model cues from the artifacts. Assign neutral labels. Keep runners' notes and prior verdicts private. Only claim blinding if the isolation checks passed.
 
-Spawn one independent read-only judge with fresh context. Give it the rubric and candidates by path label. It scores the criteria and recommends a base with rationale while the parent reads both candidates. Start it after candidates finish writing.
+Choose one fresh read-only judge from `arena cross-judge pool` or available judgment profiles. Skip inheritance and the parent's model. Prefer a verified different provider, then a different model with the reduced scope disclosed. Respect pool order within each preference. If the parent's identity is unknown, use an explicit seat and mark independence unverified. Without an eligible judge, record parent-only review unless independence is required.
+
+Use `fork_turns: "none"`. Give the judge only the task, rubric and labeled artifacts. Request scores per criterion and a recommended base with reasons. Score independently in parallel.
 
 ## Phase D: Pick a base
 
-Read every candidate end to end before picking. Skimming N candidates surfaces only the candidate whose surface looks most familiar.
-
-Score each candidate against the rubric criterion by criterion, not on holistic feel. Compare against the cross-judge when Phase C ran one. Agreement on the base confirms the pick. Disagreement means one of you is biased or the rubric was ambiguous. Read both rationales before deciding.
-
-Pick the base on which candidate a future maintainer can extend most easily without breaking invariants. Prefer the cleaner boundary or smaller surface area when two feel tied, per the Laziness Protocol.
-
-Record the pick and the reason in a short synthesis note alongside the base artifact, including the cross-judge's verdict or that Phase C skipped the judge.
+Read every output end to end. Compare scores against the evidence, then inspect design notes to resolve disagreements. Prefer the smallest maintainable boundary that preserves the required behavior.
 
 ## Phase E: Graft
 
-Walk each losing candidate once more for what is worth porting into the base, usually one or two things per candidate, not most of it. Fold each graft in by hand, per the **redesign-from-first-principles** principle skill, so the result stays coherent under one mental model. Don't paste mechanically.
-
-If the candidates converge on one shape, that is strong agreement. Note it and ship the consensus shape. No graft is needed. If they wildly diverge, Phase A was under-specified. Reframe and re-run rather than averaging the divergence.
+Fold useful parts of other outputs into the base by hand. Skip grafts when the designs converge. If they solve different tasks, clarify the prompt and rerun.
 
 ## Phase F: Verify
 
-Verify the synthesized artifact like any other output, per the **prove-it-works** principle skill. If verification finds a problem the arena missed, either Phase A was wrong (re-frame and re-run) or a candidate caught it and you missed the graft (go back to Phase E). Don't paper over it.
-
-## Outputs
-
-One synthesized artifact, with a short synthesis note alongside naming the base and why, the cross-judge's verdict or that Phase C skipped the judge, each graft with its source candidate, what was rejected and why, any convergence or dropouts, and the verification result.
+Run the acceptance checks on the synthesized artifact. Revisit the framing or a missed graft on failure. Return the artifact and a short note naming the base, judge verdict or gap, grafts and their sources, rejections, dropouts and verification.

@@ -5,7 +5,7 @@ description: "Use for \"interrogate\", \"adversarial review\", \"multi-model rev
 
 # Interrogate
 
-Delegation and optional capabilities follow `../poteto-mode/references/codex-agent-runtime.md`.
+Follow [the runtime contract](../poteto-mode/references/codex-agent-runtime.md).
 
 Adversaries try to break a change or a design. A finding survives only when a run proves it. Report the findings. Do not apply fixes.
 
@@ -15,17 +15,17 @@ The scope is what the user names. Otherwise it is the branch diff from its merge
 
 ## Fan out
 
-Run Phase A steps 3 and 4 and Phase B of the **arena** skill, with four changes. Read the `interrogate reviewers` list from the installed pstack model profiles in place of `arena runners`. Copy the scope's uncommitted changes into each isolated worktree. Spawn each adversary as a generic agent, or a validated configured profile, that can run commands only inside its own worktree. In place of the arena task and rationale, give each adversary the scope, the intent, and this brief:
+Use `interrogate reviewers` or the [arena runner selection](../arena/SKILL.md) when unset. Freeze the same base SHA and in-scope staged, unstaged and untracked changes for each reviewer. Give each a separate scratch checkout. Dispatch fresh generic agents with `fork_turns: "none"`. Keep the author's diagnosis and other reviews private. Include the scope, intent and this assignment.
 
 > Break this change. Prove each finding with a run against the real code, such as a failing test, a repro script, or command output that shows the wrong behavior. For a design or plan, run a prototype or probe the current tree. Keep repros in your own worktree. Report each finding with a title, the exact command, the output it printed, and the output the intent requires. Leave out anything you did not run. That covers style, naming, structure, and risks that need a future change to matter. No findings is a valid result.
 
-Adversaries get no push, merge, or external-write authority. If isolated worktrees or agents are unavailable, run the adversary passes sequentially in the parent, each in its own scratch worktree, and say so.
+Limit commands and repro files to the assigned scratch checkout. Do not push, merge or write externally. If agents are unavailable, disclose a sequential parent review. Leave any required independent review blocked.
 
 ## Verify
 
-Verify each finding per arena Phase F by rerunning its command. Keep a finding when the output shows the failure and the failure breaks the intent. Drop the rest. Merge findings that share a root cause.
+Inspect each command for scope and side effects before rerunning it on a fresh copy of the same snapshot. Keep a finding when the output shows the failure and the failure breaks the intent. Drop the rest. Merge findings that share a root cause.
 
-Skip arena Phases C, D, and E. Adversaries find different failures, so the verdict keeps every verified finding, not one adversary's list.
+Keep every verified failure across reviewers. Report missing reviewers separately.
 
 ## Output
 

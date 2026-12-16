@@ -1,27 +1,14 @@
-Runtime contract: `../references/codex-agent-runtime.md`.
+Follow [the runtime contract](../references/codex-agent-runtime.md).
 
 ### Eval
 
-**You own the experiment design. Plan, blind, run, synthesize.** Scale the design to the change: skip full evals for mechanical fixes, and use only the controls that can change the merge decision.
+Use controls that can change the decision. Skip a full eval for a mechanical edit.
 
-**Non-negotiables for blinding:**
+1. **Preregister.** Freeze the task, snapshot, tools, permissions, budget, variants, exclusions and promotion rule. Pair each variant with an unmodified control on the same task, model and effort. Separate cross-host results when these differ. Keep deterministic checks and any subjective rubric private. Add a negative control for over-triggering.
+2. **Blind.** Apply [the isolation checks](../references/blind-runs.md). Use ordinary project names and user prompts. Keep experiment labels, other variants and grading cues out of candidate inputs. Preserve real project files and natural skill discovery. Never ask candidates which principles they followed.
+3. **Pilot and run.** Pilot the control to detect floor or ceiling effects. Launch each trial in a fresh session with `fork_turns: "none"`. Interleave matched trials and separate cold and warm runs. If variance can change the verdict, run at least two independent pairs. Report the spread and mark differences inside noise inconclusive. Keep every assigned trial in the totals, including failures and timeouts.
+4. **Grade.** Run hidden checks first. Verify that the grader rejects a known bad output. If subjective criteria remain, follow [arena Phase C](../../arena/SKILL.md) with a verified different provider. Without one, mark subjective results inconclusive. Score both outputs together, then reverse their order with a fresh blind judge. Count order flips as ties and check for verbosity bias.
+5. **Audit.** Use supported run history, tool receipts and access records. Check which skills the treatment opened and whether control saw the variant. Never scrape private history. Block promotion on leaks, excess authority, missed known failures or missing required evidence. Report invalid runs before any clean reruns.
+6. **Decide.** Read every output. Resolve disagreements against the evidence and show blinded pairs for human judgment. For multi-part edits, remove one change at a time and repeat matched trials. Compare quality, elapsed time and input use against the preregistered rule.
 
-- No `eval`, `test`, `judge`, `experiment`, `rubric`, `score`, `compare`, `benchmark`, `candidate`, or `arena` in any directory, file, or prompt the candidate sees.
-- The candidate prompt looks like an organic user request. State the goal, not the meta.
-- No chain-eliciting cues. Don't ask the candidate to list which skills, principles, or files they applied. Ask for design notes generally and grade chain-following from code shape, not self-report.
-- Sanitize directory and slug names. Use project-shaped names a user might pick.
-- Don't tell the candidate other candidates exist.
-- The judge can know it's judging but sees outputs by sanitized label only, never by model name.
-- Comparing two variants: one judge scores both sets in a single pass on one scale, blind to which set each output came from. For pairwise judging, swap A/B order across two passes (count order flips as ties) to cancel position bias, and check whether winners are simply longer (verbosity bias).
-
-**Steps:**
-
-1. **Frame and preregister.** Freeze the variants, tasks, grading checks, exclusion rule, and promote threshold before running. Pair the variant against an unmodified control arm on identical `(task, model)` cells. Add a negative-control task when the edit could over-trigger or bloat unrelated work. For multi-part edits, run an ablation (minimal subset or leave-one-out) so dead clauses do not ride along. Define deterministic behavioral checks first; write a 3-6 criterion rubric only for subjective dimensions a judge must score, and hold both back from candidates.
-2. **Set up sanitized environments.** Per-candidate working dir with the variant in place. Plant any context an organic task would have: a project skeleton, the skills the candidate would naturally read.
-3. **Author organic prompts.** Use what a user would type. No leakage of what's being measured. Pilot baseline once to rule out ceiling or floor effects before scaling up.
-4. **Spawn N parallel candidates** on different models per the **arena** skill's Phase B. Each works in its own sanitized dir with the same prompt per `(task, model)` cell. Run `k >= 2` independent trials per cell when stochastic variance could flip the verdict (report spread or `pass^k`, and call gaps inside noise inconclusive). Model and reasoning effort follow the Codex runtime contract.
-5. **Grade deterministically first, then spawn one blinded judge** from a vendor other than yours, per the **arena** skill's Phase C (skip the judge when deterministic checks decide the outcome). Judge sees outputs by sanitized label and the subjective rubric only. Never a model name. If an independent judge is unavailable, report subjective outcomes as inconclusive.
-6. **Verify manipulation adherence and zero contamination from transcripts, not self-report.** Use supported task history for assigned runs or captured tool receipts and file access evidence. Record any gaps in observability. Never scrape private history. Confirm treatment opened the variant and control never read sibling variants, git history, or other runs. Grade chain-following from the files really read plus output shape, never self-report. When dropouts or non-adherence occur, report intention-to-treat totals over all assigned runs before any per-protocol slice.
-7. **Read every candidate output yourself** end to end. Compare to the judge's verdict. Disagreement means a model is biased or the rubric is ambiguous. When output quality is human-read prose or judgment, include blinded baseline-vs-variant pairs so the operator can judge quality directly. Synthesize.
-
-**Reply:** variant under test, checks and rubric, per-candidate notes, judge's verdict (if run), blinded pairs (when prose or judgment matters), your synthesis, and a recommendation for whether to promote, trim, or reject the variant.
+Report the control and variants, checks, per-run results, exclusions, judge verdicts, uncertainty and recommendation to promote, trim or reject.

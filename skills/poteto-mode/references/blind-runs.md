@@ -1,0 +1,6 @@
+# Isolate candidates and judges
+
+1. Give each role a fresh session with `fork_turns: "none"` and a clean copy of the same approved snapshot. Include only task inputs and required rules. Exclude shared Git history, linked worktrees, other runs, identity metadata, hidden checks and reference answers. Keep the label map with the parent.
+2. Check the working directory and effective permissions separately. Restrict reads, writes, network, connectors and history tools to the role. Judges read only the task, rubric and anonymized artifacts. A different directory alone cannot enforce this.
+3. Before using a new isolation configuration, run disposable controls with the same permissions. Place a random marker in the parent conversation and one file marker in each role's directory. Verify the controls can detect visible markers. Check that each role can read its own file and cannot read the others or see the parent marker. Use [the probe procedure](../../../evals/cases/context-probe.md). Keep probes out of the measured prompts.
+4. Verify the actual dispatch settings and access evidence again for each run. If a marker leaks, permissions exceed scope or isolation cannot be verified, stop the blind run. Record the failure. Rerun only after correcting isolation. Never count a parent-only assessment as blind.

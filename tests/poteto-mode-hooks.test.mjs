@@ -149,7 +149,8 @@ test("concurrent activation writes remain atomic and task-local", async (t) => {
 test("explicit opt-out removes this session's state", async (t) => {
   const { pluginData, load } = await fixture(t);
   await handleHook(await load("activate.json"), { pluginData, now: 1_000 });
-  await handleHook(await load("disable.json"), { pluginData, now: 2_000 });
+  const disabled = await handleHook(await load("disable.json"), { pluginData, now: 2_000 });
+  assert.match(disabled.hookSpecificOutput.additionalContext, /Poteto Mode disabled/);
   assert.equal(await handleHook(await load("later-turn.json"), { pluginData, now: 3_000 }), null);
 });
 

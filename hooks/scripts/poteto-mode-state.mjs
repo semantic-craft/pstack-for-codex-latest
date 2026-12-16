@@ -222,7 +222,12 @@ export async function handleHook(input, options = {}) {
   const action = classifyPrompt(input.prompt);
   if (action === "disable") {
     await removeStateAndReceipt(targets);
-    return null;
+    return {
+      hookSpecificOutput: {
+        hookEventName: "UserPromptSubmit",
+        additionalContext: "Poteto Mode disabled. Ignore earlier activation receipts until a new explicit invocation.",
+      },
+    };
   }
   if (action === "activate") {
     await collectExpired(pluginData, now, ttlMs);

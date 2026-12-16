@@ -4,6 +4,8 @@
 
 Use `$poteto-mode` for a substantial engineering task. It selects a playbook, records the work as verifiable steps, and invokes narrower skills when the steps need them. The parent task keeps authority for integration, external writes, commits, pushes, and the final result.
 
+In the desktop composer, type `$po` and select **Poteto Mode**. With trusted plugin hooks, you can also submit `/po fix the failing test` or `/poteto-mode fix the failing test` as text. These aliases run on submission. The desktop app controls slash menu suggestions.
+
 ## Install
 
 This public repository is a Codex marketplace. Install it directly from GitHub:

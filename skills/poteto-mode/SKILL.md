@@ -9,7 +9,7 @@ Runtime contract: `references/codex-agent-runtime.md`. Playbooks may narrow it, 
 
 ## Codex session lifecycle
 
-Activate explicitly at the start of a prompt with `$poteto-mode`, `$pstack-for-codex:poteto-mode`, or a local Markdown skill link ending in `/skills/poteto-mode/SKILL.md`. Casual mentions never activate it. Exact `disable $poteto-mode` clears the current session state; state also expires by TTL.
+Activate explicitly at the start of a prompt with `$poteto-mode`, `$pstack-for-codex:poteto-mode`, or a local Markdown skill link ending in `/skills/poteto-mode/SKILL.md`. With trusted hooks, a submitted prompt starting with `/po` or `/poteto-mode` also activates the mode. Casual mentions never activate it. Exact `disable $poteto-mode` clears the current session state; state also expires by TTL.
 
 On activation, a trusted bundled hook prints a `Poteto sticky receipt` line and persists session-scoped activation across later turns, resume, and compaction. Without a valid receipt, apply this skill for the current turn only and note that cross-turn sticky mode is inactive.
 

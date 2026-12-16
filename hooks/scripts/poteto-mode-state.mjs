@@ -10,8 +10,9 @@ export const DEFAULT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const DISABLE_PHRASE = "disable $poteto-mode";
 export const CLEANUP_CONCURRENCY = 16;
 
-const ACTIVATION = /^\s*\$(?:pstack-for-codex:)?poteto-mode(?:\s|$)/u;
+const ACTIVATION = /^\s*(?:\$(?:pstack-for-codex:)?poteto-mode|\/(?:po|poteto-mode))(?:\s|$)/u;
 const LINKED_ACTIVATION = /^\s*\[\$(?:pstack-for-codex:)?poteto-mode\]\((\/[^()\\\x00-\x1f]+\/skills\/poteto-mode\/SKILL\.md)\)(?:\s|$)/u;
+const MODE_SKILL = fileURLToPath(new URL("../../skills/poteto-mode/SKILL.md", import.meta.url));
 const DISABLE = /^\s*disable \$poteto-mode[.!]?\s*$/iu;
 const MAX_SESSION_ID_LENGTH = 512;
 
@@ -233,7 +234,7 @@ export async function handleHook(input, options = {}) {
     return {
       hookSpecificOutput: {
         hookEventName: "UserPromptSubmit",
-        additionalContext: "Poteto sticky receipt: trusted session hook persisted this mode. The skill supplies the activation-turn behavior.",
+        additionalContext: `Poteto sticky receipt: trusted session hook persisted this mode. Read and apply $poteto-mode from ${MODE_SKILL} for this request. Stay within the user request.`,
       },
     };
   }

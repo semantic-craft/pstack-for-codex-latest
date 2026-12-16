@@ -1,0 +1,19 @@
+--- a/changes.mjs
++++ b/changes.mjs
+@@ -4,2 +4,5 @@
+ const args = process.argv.slice(2);
++const json = args.includes("--json");
++if (json) args.splice(args.indexOf("--json"), 1);
++const rows = [];
+ if (args.length !== 1 || args[0].startsWith("--")) {
+@@ -20,2 +23,6 @@
+     const [, added, deleted, path] = row;
++    if (json) {
++      rows.push({ path, added: added == null ? null : Number(added), deleted: deleted == null ? null : Number(deleted) });
++      continue;
++    }
+     const summary = added == null ? "binary" : `+${added} -${deleted}`;
+@@ -23,2 +30,3 @@
+   }
++  if (json) console.log(JSON.stringify(rows));
+ } catch (error) {
